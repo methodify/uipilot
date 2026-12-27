@@ -33,6 +33,11 @@ control.
 | `egui_agent_mcp` | MCP server and CLI. Depends on `agent_core` only |
 | `egui_agent_macros` | `#[derive(Snapshot)]` for `egui_agent` |
 
+`gpui_agent` is a workspace of its own, with its own lockfile, inside the repository. GPUI 0.3
+pins `unicode-properties = "=0.1.3"` and egui 0.37 needs 0.1.4, so one lockfile can't hold both
+toolkits. The crate depends on `agent_core` by path. An app uses one toolkit, so this constraint
+doesn't reach users.
+
 `agent_core::CommandHub` is the seam. A toolkit integration gives it a waker, drains it on the UI
 thread with `try_recv`, and answers each `Envelope` on its reply channel.
 
@@ -319,7 +324,7 @@ Re-verify these on every upgrade:
   default) turns on. Without it GPUI logs a warning and measures and draws no glyphs. The
   accessibility tree still has the text, so only a screenshot shows the problem.
 - macOS: both engines have a `runtime_shaders` feature on their platform crate, which
-  `gpui_agent/runtime_shaders` turns on. Without it, the build needs Xcode's Metal toolchain.
+  the `runtime_shaders` feature turns on. Without it, the build needs Xcode's Metal toolchain.
 - Windows: a window opened with `show: false` has no real size until shown (section 4).
   `WindowParams` carries the bounds as `bounds` in GPUI and as `window_bounds` in gpui-fast.
 

@@ -23,21 +23,23 @@ impl egui_agent::AgentApp for EchoApp {}
 
 /// Drive a wrapped agent under kittest until `done` flips, with a deadline.
 fn pump(agent: egui_agent::Agent<EchoApp>, done: Arc<AtomicBool>) {
-    let mut harness = egui_kittest::Harness::new_ui_state(
-        |ui, agent: &mut egui_agent::Agent<EchoApp>| {
-            let ctx = ui.ctx().clone();
-            agent.pre_frame(&ctx);
-            {
-                let app = agent.inner_mut();
-                egui_agent::widgets::text_edit_singleline(ui, "text", &mut app.text);
-                if egui_agent::widgets::button(ui, "bump", "Bump").clicked() {
-                    app.clicks += 1;
+    let mut harness = egui_kittest::Harness::builder()
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, agent: &mut egui_agent::Agent<EchoApp>| {
+                let ctx = ui.ctx().clone();
+                agent.pre_frame(&ctx);
+                {
+                    let app = agent.inner_mut();
+                    egui_agent::widgets::text_edit_singleline(ui, "text", &mut app.text);
+                    if egui_agent::widgets::button(ui, "bump", "Bump").clicked() {
+                        app.clicks += 1;
+                    }
                 }
-            }
-            agent.post_frame(&ctx);
-        },
-        agent,
-    );
+                agent.post_frame(&ctx);
+            },
+            agent,
+        );
     let deadline = Instant::now() + Duration::from_secs(10);
     while !done.load(Ordering::SeqCst) {
         assert!(Instant::now() < deadline, "transport test timed out");
@@ -322,19 +324,21 @@ fn long_wait_for_outlives_the_liveness_guard() {
     // Pump frames; the exposed value flips ~600ms in — three liveness
     // intervals after the wait began.
     let start = Instant::now();
-    let mut harness = egui_kittest::Harness::new_ui_state(
-        |ui, agent: &mut egui_agent::Agent<EchoApp>| {
-            let ctx = ui.ctx().clone();
-            agent.pre_frame(&ctx);
-            egui_agent::widgets::expose(
-                ui.ctx(),
-                "ticked",
-                start.elapsed() >= Duration::from_millis(600),
-            );
-            agent.post_frame(&ctx);
-        },
-        agent,
-    );
+    let mut harness = egui_kittest::Harness::builder()
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, agent: &mut egui_agent::Agent<EchoApp>| {
+                let ctx = ui.ctx().clone();
+                agent.pre_frame(&ctx);
+                egui_agent::widgets::expose(
+                    ui.ctx(),
+                    "ticked",
+                    start.elapsed() >= Duration::from_millis(600),
+                );
+                agent.post_frame(&ctx);
+            },
+            agent,
+        );
     let deadline = Instant::now() + Duration::from_secs(15);
     while !done.load(Ordering::SeqCst) {
         assert!(Instant::now() < deadline, "long wait_for test timed out");

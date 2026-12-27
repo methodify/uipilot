@@ -1,9 +1,11 @@
 [package]
 name = "gpui_agent"
-version.workspace = true
+# Keep equal to the version in the root Cargo.toml. This crate is outside that workspace:
+# GPUI 0.3 and egui 0.37 need versions of `unicode-properties` that one lockfile can't hold.
+version = "0.5.0"
 edition = "2024"
-license.workspace = true
-repository.workspace = true
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/methodify/egui_agent"
 description = "Agent control channel for GPUI apps: semantic commands and structured snapshots, wire-compatible with egui_agent."
 
 [features]
@@ -40,7 +42,7 @@ screenshot-capture = ["dep:xcap", "dep:image", "dep:base64"]
 
 [dependencies]
 agent_core = { path = "../agent_core", default-features = false }
-flume.workspace = true
+flume = "0.12"
 image = { version = "0.25", optional = true, default-features = false, features = ["png"] }
 base64 = { version = "0.22", optional = true }
 gpui = { version = "0.3", default-features = false, optional = true }
@@ -50,10 +52,10 @@ gpui_fast_platform = { package = "gpui-fast-platform", version = "0.1.23", defau
 anyhow = "1"
 futures = "0.3"
 smallvec = "1"
-log.workspace = true
+log = "0.4"
 raw-window-handle = "0.6"
-serde.workspace = true
-serde_json.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 # Not on Linux: there `xcap` needs PipeWire headers, and Wayland has no window capture without a portal prompt.
 [target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
@@ -68,8 +70,8 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsA
 # Turns on what the tests and the demo use, so plain `cargo test` covers them.
 # No default features here, so that `--no-default-features --features gpui-fast` links one engine.
 gpui_agent = { path = ".", default-features = false, features = ["pipe"] }
-flume.workspace = true
-serde_json.workspace = true
+flume = "0.12"
+serde_json = "1"
 
 # GPUI needs the main thread on macOS; `gpui_agent::test_main!` is the runner.
 [[test]]
@@ -79,3 +81,13 @@ harness = false
 [[example]]
 name = "demo"
 path = "examples/demo/main.rs"
+
+[workspace]
+
+# The same profile as the root workspace.
+[profile.dev]
+opt-level = 1
+debug = 1
+
+[profile.dev.package."*"]
+debug = false

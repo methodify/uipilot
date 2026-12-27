@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::snapshot::Node;
 
 fn shared(ctx: &egui::Context) -> EventBuffer {
-    let key = egui::Id::new("egui_agent::events");
+    let key = egui::Id::unique("egui_agent::events");
     ctx.data_mut(|d| d.get_temp_mut_or_default::<EventBuffer>(key).clone())
 }
 

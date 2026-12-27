@@ -71,18 +71,20 @@ fn run_session_over(channel: Channel, requests: Vec<Value>, token: Option<&str>)
     });
 
     // Pump UI frames until the MCP session ends.
-    let mut harness = egui_kittest::Harness::new_ui_state(
-        |ui, agent: &mut egui_agent::Agent<MiniApp>| {
-            let ctx = ui.ctx().clone();
-            agent.pre_frame(&ctx);
-            {
-                let app = agent.inner_mut();
-                egui_agent::widgets::text_edit_singleline(ui, "label", &mut app.label);
-            }
-            agent.post_frame(&ctx);
-        },
-        agent,
-    );
+    let mut harness = egui_kittest::Harness::builder()
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, agent: &mut egui_agent::Agent<MiniApp>| {
+                let ctx = ui.ctx().clone();
+                agent.pre_frame(&ctx);
+                {
+                    let app = agent.inner_mut();
+                    egui_agent::widgets::text_edit_singleline(ui, "label", &mut app.label);
+                }
+                agent.post_frame(&ctx);
+            },
+            agent,
+        );
     let deadline = Instant::now() + Duration::from_secs(10);
     while !done.load(Ordering::SeqCst) {
         assert!(Instant::now() < deadline, "MCP test timed out");

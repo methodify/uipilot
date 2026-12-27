@@ -12,7 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-All milestones M0–M5 implemented and tested (50+ tests, headless via `egui_kittest`). Pinned to egui/eframe/egui_kittest **0.36**, accesskit **0.24** (egui 0.36's pin; unchanged from 0.35). The design doc's open research questions (§10/§11/§18) are resolved — see "Resolved version bindings" below.
+All milestones M0–M5 implemented and tested (50+ tests, headless via `egui_kittest`). Pinned to egui/eframe/egui_kittest **0.37**, accesskit **0.25** (egui 0.37's pin). The design doc's open research questions (§10/§11/§18) are resolved — see "Resolved version bindings" below.
 
 ## Commands
 
@@ -23,7 +23,8 @@ All milestones M0–M5 implemented and tested (50+ tests, headless via `egui_kit
 - Feature-gated checks: `cargo check -p egui_agent --no-default-features`, `--all-features`
 - Live demo: `DEMO_AGENT=1 cargo run -p demo_app`, then drive it with
   `cargo run -p egui_agent_mcp --bin egui-agent-cli -- --socket /tmp/egui_agent_demo.sock snapshot`
-- GPUI: `cargo test -p gpui_agent` (headless, real GPUI event loop). Add `--features gpui-fast` to run the same tests against the fork (on Windows: `--no-default-features --features gpui-fast`, because two engines don't link there). Live demo: `GPUI_DEMO_AGENT=1 cargo run -p gpui_agent --example demo` (add `GPUI_DEMO_HEADLESS=1` for no window), socket `/tmp/gpui_agent_demo.sock`.
+- **`gpui_agent` is its own workspace** (own `Cargo.lock`; excluded from the root workspace) because GPUI 0.3 pins `unicode-properties = "=0.1.3"` and egui 0.37 needs 0.1.4. Root `--workspace` commands don't cover it: run its build, test, clippy, and fmt from `gpui_agent/`, or with `--manifest-path gpui_agent/Cargo.toml --target-dir target`. Keep its `version` equal to the root's.
+- GPUI: `cd gpui_agent && cargo test` (headless, real GPUI event loop). Add `--features gpui-fast` to run the same tests against the fork (on Windows: `--no-default-features --features gpui-fast`, because two engines don't link there). Live demo: `GPUI_DEMO_AGENT=1 cargo run --example demo` (in `gpui_agent/`) (add `GPUI_DEMO_HEADLESS=1` for no window), socket `/tmp/gpui_agent_demo.sock`.
 - GPUI on macOS: without Xcode's Metal toolchain, add `--features runtime_shaders`. GPUI tests go in a `harness = false` target and must be listed in `test_main!`.
 - GPUI links `libxkbcommon-x11` on Linux. If the `-dev` package is missing, either install it or build with `--no-default-features --features gpui-pre,wayland,uds`.
 
@@ -50,15 +51,15 @@ All in `gpui_agent/src/` (design doc: `docs/gpui_agent_design.md`):
 - `lib.rs`: `gpui_agent::gpui` re-exports the selected engine (`gpui`, or `gpui-fast` when that feature is on; with both on, fast wins). Crate code, tests, and the demo name GPUI types only through it.
 - Screenshots: `screenshot-render` (needs GPUI `test-support`) and `screenshot-capture` (`xcap`), both Windows/macOS only.
 
-## Resolved version bindings (egui 0.36 — re-verify on every egui upgrade)
+## Resolved version bindings (egui 0.37 — re-verify on every egui upgrade)
 
-All of these were re-verified against 0.36.2 source when the pin moved from 0.35 (2026-09-16); none changed.
+The pin moved from 0.36 to 0.37 in 0.4.0 (2026-10-30). What changed then: screenshots go through `Context::request_screenshot`, ids use `Id::unique`, a collapsing header has the `DisclosureTriangle` role (reported as `button`), and kittest fails a frame on a widget with no accessible name unless the harness is built with `with_accessibility_check(false)`.
 
 - **eframe (since 0.35) splits `App::update` into `logic()` + `ui()`.** `Agent<A>` maps `pre_frame` onto `logic` and `post_frame` onto the end of `ui`. `App::on_exit`'s signature changes with eframe's `glow` feature — mirrored by the `egui_agent/glow` passthrough feature.
 - **AccessKit read path**: an `egui::Plugin`'s `output_hook` clones `FullOutput::platform_output::accesskit_update` into a cache (`introspection.rs`); requires `ctx.enable_accesskit()`.
-- **Generic actuation**: the same plugin's `input_hook` injects `egui::Event::AccessKitActionRequest` events — the mechanism kittest and screen readers use. egui 0.36 widgets handle `Click` (buttons/checkboxes), `SetValue` (sliders, NumericValue only). **TextEdit does not handle `SetValue`** — text is set by emulating a user: `Focus` request, then select-all + backspace + `Event::Text` batches injected over successive passes.
+- **Generic actuation**: the same plugin's `input_hook` injects `egui::Event::AccessKitActionRequest` events — the mechanism kittest and screen readers use. egui 0.37 widgets handle `Click` (buttons/checkboxes), `SetValue` (sliders, NumericValue only). **TextEdit does not handle `SetValue`** — text is set by emulating a user: `Focus` request, then select-all + backspace + `Event::Text` batches injected over successive passes.
 - A11y label quirk: `Role::Label` nodes carry their text in the accesskit `value` property; `introspection::convert` mirrors it into `label` so `Selector::Label` matches.
-- **Multiple viewports (0.3.1+)**: egui runs every plugin hook once per viewport pass, and immediate viewports run nested inside the parent's pass, so `introspection.rs` tracks the pass viewport as a stack. The agent drives the root viewport only: event injection waits for a root pass, only the root's a11y tree is cached, and `screenshot.rs` stashes `Event::Screenshot` from any viewport's input because eframe routes captures to whichever viewport renders next. Keep new hooks viewport-aware.
+- **Multiple viewports (0.3.1+)**: egui runs every plugin hook once per viewport pass, and immediate viewports run nested inside the parent's pass, so `introspection.rs` tracks the pass viewport as a stack. The agent drives the root viewport only: event injection waits for a root pass, only the root's a11y tree is cached, and a screenshot is requested with `Context::request_screenshot`, which files the capture under the viewport that asked. Keep new hooks viewport-aware.
 
 ## Cautions
 

@@ -1,7 +1,7 @@
 //! A GPUI app with the agent attached.
 //!
 //! ```text
-//! GPUI_DEMO_AGENT=1 cargo run -p gpui_agent --example demo
+//! GPUI_DEMO_AGENT=1 cargo run --example demo   (from gpui_agent/)
 //! cargo run -p egui_agent_mcp --bin egui-agent-cli -- --socket /tmp/gpui_agent_demo.sock snapshot
 //! ```
 

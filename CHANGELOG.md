@@ -5,7 +5,7 @@ All notable changes to this workspace (`agent_core`, `egui_agent`, `gpui_agent`,
 workspace. Format follows [Keep a Changelog](https://keepachangelog.com);
 versioning follows [SemVer](https://semver.org) (0.x: minor bumps may break).
 
-## [0.4.0] - 2026-12-27
+## [0.5.0] - 2026-12-27
 
 ### Added
 
@@ -44,6 +44,12 @@ versioning follows [SemVer](https://semver.org) (0.x: minor bumps may break).
 
 ### Changed
 
+- **The 0.4.0 changes (egui 0.37) are on the main line.** 0.4.0 was tagged on a branch cut from
+  0.3.2. This release joins it with 0.3.3, so it builds against egui, eframe, and egui_kittest
+  0.37 and accesskit 0.25, and it has the license files.
+- `gpui_agent` is a workspace of its own inside the repository, with its own lockfile. GPUI 0.3
+  and egui 0.37 need versions of `unicode-properties` that one lockfile can't hold. This
+  affects contributors only: run cargo commands for it from `gpui_agent/`.
 - `egui_agent_mcp` depends on `agent_core`, not `egui_agent`, so installing the tools no
   longer compiles egui.
 - `Snapshot::from_accesskit` is now a method of the `egui_agent::SnapshotExt` trait, because
@@ -53,8 +59,19 @@ versioning follows [SemVer](https://semver.org) (0.x: minor bumps may break).
 
 ### Wire compatibility
 
-- No change to existing messages. 0.3.x tools work against 0.4.0 apps and the reverse.
+- No change to existing messages. 0.3.x and 0.4.0 tools work against 0.5.0 apps and the reverse.
 
+## [0.4.0] - 2026-10-30
+
+### Changed
+
+- **egui 0.37 / eframe 0.37 / egui_kittest 0.37 / accesskit 0.25.** Screenshots use egui 0.37's
+  callback form of `ViewportCommand::Screenshot` (`Context::request_screenshot`): the capture is
+  filed under the viewport that asked, so the `Event::Screenshot` catcher plugin is gone.
+  `Id::new` → `Id::unique` throughout. The test harness turns off kittest's accessible-name check
+  (an agent inspects and drives apps as they are; unlabeled widgets are reached by node id) and
+  bundles egui's default fonts. A collapsing header reports the `button` role (egui 0.37 gives it
+  AccessKit's `DisclosureTriangle`), so label selectors keep working.
 ## [0.3.3] - 2026-11-17
 
 ### Added

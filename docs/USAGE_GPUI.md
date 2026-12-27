@@ -13,13 +13,13 @@ In your app's `Cargo.toml`:
 
 ```toml
 [dependencies]
-gpui_agent = { git = "https://github.com/methodify/egui_agent", tag = "v0.4.0", features = ["pipe"] }
+gpui_agent = { git = "https://github.com/methodify/egui_agent", tag = "v0.5.0", features = ["pipe"] }
 ```
 
 To use the `gpui-fast` engine instead of GPUI, turn the default features off:
 
 ```toml
-gpui_agent = { git = "https://github.com/methodify/egui_agent", tag = "v0.4.0", default-features = false, features = ["gpui-fast", "font-kit", "x11", "wayland", "pipe"] }
+gpui_agent = { git = "https://github.com/methodify/egui_agent", tag = "v0.5.0", default-features = false, features = ["gpui-fast", "font-kit", "x11", "wayland", "pipe"] }
 ```
 
 On Windows, turning the default features off is required for `gpui-fast`: with both engines in
@@ -257,6 +257,6 @@ keep them off screen. `body` starts as soon as `setup` returns.
   `libxkbcommon-x11-dev`, or build without the `x11` feature.
 - **Linking fails on Windows with `CVT1100: duplicate resource. type:MANIFEST`.** Both engines
   are in the build. Use `default-features = false` with `gpui-fast`. For this repo's own tests:
-  `cargo test -p gpui_agent --no-default-features --features gpui-fast`.
+  `cargo test --no-default-features --features gpui-fast` in `gpui_agent/`.
 - **`screenshot` returns `not_supported`.** Enable `screenshot-render` or `screenshot-capture`.
   Linux has neither.
