@@ -7,7 +7,7 @@ repository.workspace = true
 description = "Agent control channel for GPUI apps: semantic commands and structured snapshots, wire-compatible with egui_agent."
 
 [features]
-default = ["gpui-pre", "x11", "wayland", "uds"]
+default = ["gpui-pre", "font-kit", "x11", "wayland", "uds"]
 # The GPUI engine. `gpui-pre` is Zed's GPUI from crates.io; `gpui-fast` is the Longbridge fork.
 # Turn default features off to select `gpui-fast` alone. With both on, `gpui-fast` is used.
 gpui-pre = ["dep:gpui", "dep:gpui_platform"]
@@ -20,6 +20,8 @@ pipe = ["agent_core/pipe"]
 # Mirror gpui's features of the same names: they change the platform traits this crate forwards.
 x11 = ["gpui?/x11", "gpui_platform?/x11", "gpui_fast?/x11", "gpui_fast_platform?/x11"]
 wayland = ["gpui?/wayland", "gpui_platform?/wayland", "gpui_fast?/wayland", "gpui_fast_platform?/wayland"]
+# GPUI's text backend on macOS. Without it, a macOS app draws no text. No effect elsewhere.
+font-kit = ["gpui?/font-kit", "gpui_platform?/font-kit", "gpui_fast?/font-kit", "gpui_fast_platform?/font-kit"]
 # Compile GPUI's Metal shaders when the app starts, not at build time. Use it on a Mac without
 # Xcode's Metal toolchain. No effect elsewhere.
 runtime_shaders = ["gpui_platform?/runtime_shaders", "gpui_fast_platform?/runtime_shaders"]

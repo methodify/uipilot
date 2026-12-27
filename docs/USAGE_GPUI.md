@@ -19,7 +19,7 @@ gpui_agent = { git = "https://github.com/methodify/egui_agent", tag = "v0.4.0", 
 To use the `gpui-fast` engine instead of GPUI, turn the default features off:
 
 ```toml
-gpui_agent = { git = "https://github.com/methodify/egui_agent", tag = "v0.4.0", default-features = false, features = ["gpui-fast", "x11", "wayland", "pipe"] }
+gpui_agent = { git = "https://github.com/methodify/egui_agent", tag = "v0.4.0", default-features = false, features = ["gpui-fast", "font-kit", "x11", "wayland", "pipe"] }
 ```
 
 On Windows, turning the default features off is required for `gpui-fast`: with both engines in
@@ -33,6 +33,7 @@ with errors such as "expected `gpui::App`, found `gpui::App`".
 |---|---|
 | `gpui-pre` *(default)* | Builds against `gpui` 0.3 |
 | `gpui-fast` | Builds against `gpui-fast` |
+| `font-kit` *(default)* | GPUI's text backend on macOS. No effect elsewhere |
 | `x11`, `wayland` *(default)* | Mirror GPUI's Linux features of the same names. Keep them in step with your app |
 | `uds` *(default)* | Unix-socket transport (Linux and macOS) |
 | `pipe` | Windows named-pipe transport; a local socket elsewhere |
@@ -248,6 +249,8 @@ keep them off screen. `body` starts as soon as `setup` returns.
 - **The build fails on macOS with `cannot execute tool 'metal' due to missing Metal Toolchain`.**
   Xcode ships the Metal compiler as a separate download. Enable the `runtime_shaders` feature, or
   install the compiler with `xcodebuild -downloadComponent MetalToolchain`.
+- **A macOS app draws no text.** Default features are off, and `font-kit` went with them. Add
+  `font-kit` to the feature list.
 - **A test panics on macOS with `Mac platform not created on main thread`.** The test runs under
   Rust's default harness. Set `harness = false` and use `test_main!`, as section 6 shows.
 - **Linking fails on Linux with `unable to find library -lxkbcommon-x11`.** Install

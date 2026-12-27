@@ -315,6 +315,9 @@ Re-verify these on every upgrade:
 - macOS: the platform must be created on the main thread, and `Platform::quit` ends the process, so
   `Application::run` never returns (section 9). Quit observers run before the process exits.
 - macOS: a window opened with `show: false` has its real size, so it needs no sizing intercept.
+- macOS: GPUI draws text only with its `font-kit` feature, which `gpui_agent/font-kit` (on by
+  default) turns on. Without it GPUI logs a warning and measures and draws no glyphs. The
+  accessibility tree still has the text, so only a screenshot shows the problem.
 - macOS: both engines have a `runtime_shaders` feature on their platform crate, which
   `gpui_agent/runtime_shaders` turns on. Without it, the build needs Xcode's Metal toolchain.
 - Windows: a window opened with `show: false` has no real size until shown (section 4).
