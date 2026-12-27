@@ -1,0 +1,339 @@
+//! End-to-end tests: a headless GPUI app driven through the command queue.
+
+#[path = "../examples/demo/view.rs"]
+mod view;
+
+use gpui_agent::gpui::{App, AppContext as _, WindowOptions};
+use gpui_agent::test::{Driver, run};
+use gpui_agent::{AgentError, Command, Config, Predicate, ResponseBody, Selector};
+use serde_json::json;
+
+/// Hidden windows: off Linux the tests run on the real platform.
+fn hidden() -> WindowOptions {
+    WindowOptions {
+        show: false,
+        focus: false,
+        ..Default::default()
+    }
+}
+
+fn id(id: &str) -> Selector {
+    Selector::Id(id.into())
+}
+
+/// Runs `body` against the demo with its view attached as the `AgentApp`.
+fn demo(cfg: Config, body: impl AsyncFnOnce(Driver, &mut gpui_agent::gpui::AsyncApp) + 'static) {
+    run(
+        cfg,
+        |_cx: &mut App| (),
+        async move |agent, cx| {
+            let window = cx
+                .open_window(hidden(), |_, cx| cx.new(view::Demo::new))
+                .await
+                .expect("window opens");
+            cx.update(|cx| {
+                let demo = window.entity(cx).expect("view exists");
+                gpui_agent::test::attach_app(demo, cx);
+            });
+            body(agent, cx).await;
+        },
+    );
+}
+
+async fn label(agent: &Driver, name: &str) -> Option<String> {
+    agent.query(id(name)).await.first()?.label.clone()
+}
+
+#[test]
+fn snapshot_describes_the_window() {
+    demo(Config::default(), async |agent, _| {
+        let snapshot = agent.snapshot().await;
+        let window = &snapshot.nodes[0];
+        assert_eq!(window.role, "window");
+        assert!(window.id.as_deref().unwrap().starts_with("window:"));
+
+        let button = snapshot.select_unique(&id("increment")).unwrap();
+        assert_eq!(button.role, "button");
+        assert_eq!(button.label.as_deref(), Some("Increment"));
+        assert!(button.actions.iter().any(|a| a == "click"));
+        assert!(button.node_id.is_some());
+        let [x0, y0, x1, y1] = button.rect.expect("bounds");
+        assert!(x1 > x0 && y1 > y0);
+
+        // The app's own node and data ride along.
+        assert_eq!(
+            snapshot.select_unique(&id("clicks")).unwrap().value,
+            Some(json!(0))
+        );
+        assert_eq!(snapshot.data.unwrap()["count"], json!(0));
+    });
+}
+
+#[test]
+fn click_by_id_label_role_and_node() {
+    demo(Config::default(), async |agent, _| {
+        agent.click(id("increment")).await.unwrap();
+        assert_eq!(label(&agent, "count").await.as_deref(), Some("Count: 1"));
+
+        agent
+            .click(Selector::Label("Increment".into()))
+            .await
+            .unwrap();
+        agent
+            .click(Selector::Role {
+                role: "button".into(),
+                name: Some("Increment".into()),
+            })
+            .await
+            .unwrap();
+        let node = agent.query(id("increment")).await[0].node_id.unwrap();
+        agent.click(Selector::Node(node)).await.unwrap();
+        assert_eq!(label(&agent, "count").await.as_deref(), Some("Count: 4"));
+    });
+}
+
+#[test]
+fn invoke_returns_a_settled_snapshot() {
+    demo(Config::default(), async |agent, _| {
+        let reply = agent
+            .request(Command::Invoke {
+                target: Some(id("increment")),
+                action: "click".into(),
+                args: None,
+                quiet: false,
+            })
+            .await
+            .unwrap();
+        let ResponseBody::Invoked { snapshot, .. } = reply else {
+            panic!("unexpected reply");
+        };
+        let snapshot = snapshot.expect("snapshot attached");
+        assert_eq!(
+            snapshot
+                .select_unique(&id("count"))
+                .unwrap()
+                .label
+                .as_deref(),
+            Some("Count: 1")
+        );
+
+        let reply = agent
+            .request(Command::Invoke {
+                target: Some(id("increment")),
+                action: "click".into(),
+                args: None,
+                quiet: true,
+            })
+            .await
+            .unwrap();
+        assert!(matches!(
+            reply,
+            ResponseBody::Invoked { snapshot: None, .. }
+        ));
+    });
+}
+
+#[test]
+fn app_dispatch_comes_first() {
+    demo(Config::default(), async |agent, _| {
+        let result = agent
+            .invoke(None, "add", Some(json!({ "amount": 5 })))
+            .await
+            .unwrap();
+        assert_eq!(result, Some(json!(5)));
+        assert_eq!(label(&agent, "count").await.as_deref(), Some("Count: 5"));
+
+        let error = agent.invoke(None, "add", Some(json!({}))).await;
+        assert!(matches!(error, Err(AgentError::BadArgs(_))));
+        let error = agent.invoke(None, "no_such_verb", None).await;
+        assert!(matches!(error, Err(AgentError::UnknownAction(_))));
+    });
+}
+
+#[test]
+fn set_value_on_toggle_slider_and_text() {
+    demo(Config::default(), async |agent, _| {
+        // A toggle: clicked only when the state differs.
+        agent.set_value(id("dark"), true).await.unwrap();
+        assert_eq!(agent.query(id("dark")).await[0].value, Some(json!(true)));
+        agent.set_value(id("dark"), true).await.unwrap();
+        assert_eq!(agent.query(id("dark")).await[0].value, Some(json!(true)));
+
+        // A slider with its own SetValue listener.
+        agent.set_value(id("volume"), 8.5).await.unwrap();
+        assert_eq!(agent.query(id("volume")).await[0].value, Some(json!(8.5)));
+
+        // A text input, through GPUI's input handler.
+        agent.set_value(id("name"), "Ada").await.unwrap();
+        assert_eq!(agent.query(id("name")).await[0].value, Some(json!("Ada")));
+        assert_eq!(
+            label(&agent, "greeting").await.as_deref(),
+            Some("Hello, Ada")
+        );
+        // Setting again replaces the text; it does not append.
+        agent.set_value(id("name"), "Grace Höpper").await.unwrap();
+        assert_eq!(
+            label(&agent, "greeting").await.as_deref(),
+            Some("Hello, Grace Höpper")
+        );
+    });
+}
+
+#[test]
+fn typing_and_keys_reach_the_focused_input() {
+    demo(Config::default(), async |agent, _| {
+        agent.invoke(Some(id("name")), "focus", None).await.unwrap();
+        agent
+            .invoke(None, "type", Some(json!({ "text": "abc" })))
+            .await
+            .unwrap();
+        assert_eq!(agent.query(id("name")).await[0].value, Some(json!("abc")));
+        assert!(agent.query(id("name")).await[0].focused);
+    });
+}
+
+#[test]
+fn wait_for_sees_events_and_times_out() {
+    demo(Config::default(), async |agent, _| {
+        agent.click(id("increment")).await.unwrap();
+        agent.invoke(None, "reset", None).await.unwrap();
+        agent
+            .wait_for(Predicate::Exists(Selector::Label("reset".into())), 2000)
+            .await
+            .unwrap();
+        agent
+            .wait_for(
+                Predicate::DataEq {
+                    pointer: "/count".into(),
+                    value: json!(0),
+                },
+                2000,
+            )
+            .await
+            .unwrap();
+
+        let error = agent.wait_for(Predicate::Exists(id("never")), 150).await;
+        assert!(matches!(error, Err(AgentError::Timeout(_))));
+    });
+}
+
+#[test]
+fn errors_are_structured() {
+    demo(Config::default(), async |agent, _| {
+        let error = agent.click(id("missing")).await;
+        assert!(matches!(error, Err(AgentError::TargetNotFound(_))));
+        let error = agent
+            .click(Selector::Role {
+                role: "button".into(),
+                name: None,
+            })
+            .await;
+        assert!(matches!(error, Err(AgentError::AmbiguousSelector(_))));
+        let error = agent.invoke(Some(id("count")), "increment", None).await;
+        assert!(matches!(error, Err(AgentError::NotSupported(_))));
+        let error = agent.invoke(Some(id("count")), "bogus", None).await;
+        assert!(matches!(error, Err(AgentError::UnknownAction(_))));
+    });
+}
+
+#[test]
+fn read_only_rejects_actuation() {
+    let cfg = Config {
+        read_only: true,
+        ..Default::default()
+    };
+    demo(cfg, async |agent, _| {
+        assert!(matches!(
+            agent.click(id("increment")).await,
+            Err(AgentError::ReadOnly)
+        ));
+        assert!(matches!(
+            agent.set_value(id("dark"), true).await,
+            Err(AgentError::ReadOnly)
+        ));
+        // Reading still works.
+        assert_eq!(label(&agent, "count").await.as_deref(), Some("Count: 0"));
+    });
+}
+
+#[test]
+fn several_windows_are_addressed_by_target() {
+    run(
+        Config::default(),
+        |_cx: &mut App| (),
+        async |agent, cx| {
+            for _ in 0..2 {
+                cx.open_window(hidden(), |_, cx| cx.new(view::Demo::new))
+                    .await
+                    .expect("window opens");
+            }
+            let snapshot = agent.snapshot().await;
+            let windows: Vec<_> = snapshot
+                .nodes
+                .iter()
+                .filter(|node| node.role == "window")
+                .collect();
+            assert_eq!(windows.len(), 2);
+            let second = windows[1].id.clone().unwrap();
+
+            let listed = agent.invoke(None, "windows", None).await.unwrap().unwrap();
+            assert_eq!(listed.as_array().unwrap().len(), 2);
+
+            // Both windows hold an `increment` button, so target one of them.
+            agent
+                .invoke(None, "target_window", Some(json!({ "id": second })))
+                .await
+                .unwrap();
+            agent.click(id("increment")).await.unwrap();
+
+            let snapshot = agent.snapshot().await;
+            let counts: Vec<_> = snapshot
+                .select(&id("count"))
+                .map(|node| node.label.clone().unwrap())
+                .collect();
+            assert_eq!(counts, ["Count: 0", "Count: 1"]);
+
+            let error = agent
+                .invoke(None, "target_window", Some(json!({ "id": "window:none" })))
+                .await;
+            assert!(matches!(error, Err(AgentError::TargetNotFound(_))));
+        },
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_socket_client_drives_the_app() {
+    let path = std::env::temp_dir().join(format!("gpui_agent_test_{}.sock", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let cfg = Config {
+        transport: gpui_agent::Transport::UnixSocket(path.clone()),
+        auth: gpui_agent::Auth::Token("secret".into()),
+        ..Default::default()
+    };
+    demo(cfg, async move |_agent, _| {
+        // The client blocks, so it runs on its own thread, as an external tool would.
+        let (done_tx, done_rx) = flume::bounded(1);
+        std::thread::spawn(move || {
+            let mut client = gpui_agent::client::connect_uds(&path, Some("secret")).unwrap();
+            client
+                .request(Command::Invoke {
+                    target: Some(id("increment")),
+                    action: "click".into(),
+                    args: None,
+                    quiet: true,
+                })
+                .unwrap()
+                .unwrap();
+            let reply = client.request(Command::Query {
+                target: id("count"),
+            });
+            let _ = done_tx.send(reply);
+        });
+        let reply = done_rx.recv_async().await.unwrap().unwrap();
+        let Ok(ResponseBody::Nodes(nodes)) = reply else {
+            panic!("unexpected reply");
+        };
+        assert_eq!(nodes[0].label.as_deref(), Some("Count: 1"));
+    });
+}

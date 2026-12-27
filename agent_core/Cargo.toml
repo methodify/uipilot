@@ -1,0 +1,24 @@
+[package]
+name = "agent_core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Toolkit-neutral core of egui_agent and gpui_agent: the wire protocol, command queue, transports, and client."
+
+[features]
+default = ["uds"]
+# Transports
+uds = []
+ws = ["dep:tungstenite"]
+stdio = []
+pipe = ["dep:interprocess"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+flume.workspace = true
+thiserror.workspace = true
+log.workspace = true
+tungstenite = { version = "0.28", optional = true }
+interprocess = { version = "2", optional = true }

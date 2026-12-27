@@ -1,9 +1,54 @@
 # Changelog
 
-All notable changes to this workspace (`egui_agent`, `egui_agent_mcp`,
-`egui_agent_macros`) are documented here. Versions are shared across the
+All notable changes to this workspace (`agent_core`, `egui_agent`, `gpui_agent`,
+`egui_agent_mcp`, `egui_agent_macros`) are documented here. Versions are shared across the
 workspace. Format follows [Keep a Changelog](https://keepachangelog.com);
 versioning follows [SemVer](https://semver.org) (0.x: minor bumps may break).
+
+## [0.4.0] - 2026-12-27
+
+### Added
+
+- **`gpui_agent`: the same control channel for GPUI apps.** It speaks the `egui_agent` wire
+  protocol, so `egui-agent-mcp` and `egui-agent-cli` drive a GPUI app unchanged. See
+  `docs/USAGE_GPUI.md` to use it and `docs/gpui_agent_design.md` for the design.
+  - Snapshots come from the AccessKit tree GPUI builds. A platform decorator
+    (`gpui_agent::platform`) turns the tree on, reads it, and sends actions back, so an app
+    needs two lines of setup and no per-widget code.
+  - `Selector::Id` matches GPUI's `accessibility_id`.
+  - Element actions: `click`, `focus`, `blur`, any AccessKit action the element listens for,
+    and `double_click`, `right_click`, `hover`, `scroll`.
+  - `set_value` on elements with a `SetValue` listener, on toggles, and on text inputs.
+  - Built-in verbs: `key`, `type`, `action` (a registered GPUI action), `windows`, and
+    `target_window`.
+  - Every open window is in the snapshot.
+  - `AgentApp` and `AgentView` add app state and verbs; `gpui_agent::emit` records events.
+  - `gpui_agent::test::run` drives a headless app from a test.
+  - Screenshots through two optional features: `screenshot-render` (GPUI's renderer) and
+    `screenshot-capture` (the OS, through `xcap`). Windows and macOS.
+  - Builds against `gpui` 0.3 (default) or `gpui-fast` 0.1.23+ (the `gpui-fast` feature).
+  - On Windows, a window opened hidden (`show: false`) is given its real size, so an agent
+    can click in it before the app shows it.
+- **`agent_core`: the toolkit-neutral core as its own crate.** It holds the protocol,
+  snapshots, predicates, command queue, transports, client, and event buffer. `egui_agent`
+  re-exports all of it, so existing paths such as `egui_agent::Command` and
+  `egui_agent::client` are unchanged.
+- **`Node::attrs`**: an optional map on snapshot nodes for state with no dedicated field
+  (`expanded`, `selected`, `description`, `placeholder`). `gpui_agent` fills it. The field
+  is omitted when empty, and older tools ignore it.
+
+### Changed
+
+- `egui_agent_mcp` depends on `agent_core`, not `egui_agent`, so installing the tools no
+  longer compiles egui.
+- `Snapshot::from_accesskit` is now a method of the `egui_agent::SnapshotExt` trait, because
+  `Snapshot` moved to `agent_core`. Add `use egui_agent::SnapshotExt;` where you call it.
+- The audit log target is `agent::audit` (was `egui_agent::audit`), and transport log lines
+  start with `agent:`.
+
+### Wire compatibility
+
+- No change to existing messages. 0.3.x tools work against 0.4.0 apps and the reverse.
 
 ## [0.3.3] - 2026-11-17
 

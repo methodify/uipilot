@@ -11,7 +11,7 @@
 use std::io::Write as _;
 use std::path::PathBuf;
 
-use egui_agent::{Command, Selector};
+use agent_core::{Command, Selector};
 use egui_agent_mcp::AppConnection;
 use serde_json::Value;
 

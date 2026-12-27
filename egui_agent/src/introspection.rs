@@ -248,11 +248,17 @@ fn role_name(role: accesskit::Role) -> String {
     }
 }
 
-impl crate::Snapshot {
+/// Adds [`Snapshot::from_accesskit`](SnapshotExt::from_accesskit) to
+/// [`Snapshot`](crate::Snapshot), which is defined in `agent_core`.
+pub trait SnapshotExt {
     /// Build a snapshot straight from the AccessKit tree (design doc §10 v2):
     /// makes a hand-written `snapshot()` a one-liner, composable with
     /// app-specific nodes via [`crate::Snapshot::nodes`].
-    pub fn from_accesskit(cx: &crate::SnapshotCtx<'_>) -> Self {
+    fn from_accesskit(cx: &crate::SnapshotCtx<'_>) -> Self;
+}
+
+impl SnapshotExt for crate::Snapshot {
+    fn from_accesskit(cx: &crate::SnapshotCtx<'_>) -> Self {
         Self {
             nodes: accesskit_nodes(cx.egui()),
             data: None,

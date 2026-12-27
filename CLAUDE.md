@@ -6,7 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `egui_agent`: a reusable crate that lets an external agent (MCP, socket, or in-process tests) drive and introspect any egui/eframe app through semantic commands and structured snapshots — not screenshots or pixel coordinates.
 
-**`docs/egui_agent_design.md` is the design source of truth**; `README.md` describes the shipped surface. If implementation reality contradicts the design doc, surface the conflict — don't deviate silently.
+`gpui_agent` is the sister crate for GPUI apps, on the same wire protocol and tools. `agent_core` holds everything toolkit-neutral that both share.
+
+**`docs/egui_agent_design.md` is the design source of truth** for egui and for the shared ideas; **`docs/gpui_agent_design.md`** is the source of truth for the GPUI side. `README.md` describes the shipped surface. If implementation reality contradicts the design doc, surface the conflict — don't deviate silently.
 
 ## Current state
 
@@ -21,18 +23,31 @@ All milestones M0–M5 implemented and tested (50+ tests, headless via `egui_kit
 - Feature-gated checks: `cargo check -p egui_agent --no-default-features`, `--all-features`
 - Live demo: `DEMO_AGENT=1 cargo run -p demo_app`, then drive it with
   `cargo run -p egui_agent_mcp --bin egui-agent-cli -- --socket /tmp/egui_agent_demo.sock snapshot`
+- GPUI: `cargo test -p gpui_agent` (headless, real GPUI event loop). Add `--features gpui-fast` to run the same tests against the fork (on Windows: `--no-default-features --features gpui-fast`, because two engines don't link there). Live demo: `GPUI_DEMO_AGENT=1 cargo run -p gpui_agent --example demo` (add `GPUI_DEMO_HEADLESS=1` for no window), socket `/tmp/gpui_agent_demo.sock`.
+- GPUI links `libxkbcommon-x11` on Linux. If the `-dev` package is missing, either install it or build with `--no-default-features --features gpui-pre,wayland,uds`.
 
 ## Architecture
 
-Three layers (design doc §5), all in `egui_agent/src/`:
+Three layers (design doc §5):
 
-1. **Core (transport-agnostic)**: `protocol.rs` (serde `Command`/`Response`/`Selector`/`Predicate` + wire types), `hub.rs` (`CommandHub`: flume queue + bounded-1 reply channels bridging transport threads → UI thread), `app.rs` (`AgentApp` trait — the only per-app surface), `config.rs`, `predicate.rs`, `events.rs` (domain-event ring buffer).
-2. **egui integration**: `agent.rs` — `Agent<A>` runs the per-command state machine (`Queued → Executed(frame N) → Settled(frame N+1) → Responded`) in `pre_frame`/`post_frame` around the app's UI. `registry.rs` + `widgets.rs` — per-frame registry powering auto-snapshot/auto-actuation of registered widgets. `introspection.rs` — AccessKit tree capture + ActionRequest injection via an `egui::Plugin`. `test_harness.rs` — kittest-backed `TestHarness`.
-3. **Adapters**: `transport/` (uds/ws/stdio/pipe, all blocking std threads — no tokio anywhere), `client.rs` (blocking client used by the MCP crate), `egui_agent_mcp` (hand-rolled MCP stdio JSON-RPC server + `egui-agent-cli`), `egui_agent_macros` (`#[derive(Snapshot)]`).
+1. **Core (transport-agnostic)**, in `agent_core/src/`: `protocol.rs` (serde `Command`/`Response`/`Selector`/`Predicate` + wire types), `hub.rs` (`CommandHub`: flume queue + bounded-1 reply channels bridging transport threads → UI thread; the toolkit sets a waker and drains with `try_recv`), `action.rs` (`Action`/`ActionResult`), `snapshot.rs`, `config.rs`, `predicate.rs`, `events.rs` (domain-event ring buffer), `transport/`, `client.rs`. `egui_agent/src/lib.rs` aliases these back under their old `crate::` paths.
+2. **egui integration**, in `egui_agent/src/`: `app.rs` (`AgentApp` trait — the only per-app surface), `agent.rs` — `Agent<A>` runs the per-command state machine (`Queued → Executed(frame N) → Settled(frame N+1) → Responded`) in `pre_frame`/`post_frame` around the app's UI. `registry.rs` + `widgets.rs` — per-frame registry powering auto-snapshot/auto-actuation of registered widgets. `introspection.rs` — AccessKit tree capture + ActionRequest injection via an `egui::Plugin`. `test_harness.rs` — kittest-backed `TestHarness`.
+3. **Adapters**: `agent_core`'s `transport/` (uds/ws/stdio/pipe, all blocking std threads — no tokio anywhere) and `client.rs` (blocking client used by the MCP crate), `egui_agent_mcp` (depends on `agent_core` only) (hand-rolled MCP stdio JSON-RPC server + `egui-agent-cli`), `egui_agent_macros` (`#[derive(Snapshot)]`).
 
 **Actuation resolves in tiers** (`Agent::dispatch_action` → `registry_fallback`): app `dispatch` first; `Unhandled` falls through to registry actuation (semantic ids, one hand-off frame for the widget helper to consume); then AccessKit `ActionRequest` injection for plain egui widgets. Keep this ordering — apps override behavior by handling actions in `dispatch`.
 
 Load-bearing constraints (design doc §4): commands only execute on the UI thread inside the frame loop; every enqueue calls `request_repaint()` on a cloned context (never switch to continuous rendering); actuating commands settle over an extra frame so snapshots aren't stale.
+
+## gpui_agent architecture
+
+All in `gpui_agent/src/` (design doc: `docs/gpui_agent_design.md`):
+
+- `platform.rs`: `AgentPlatform`/`AgentWindow` decorate GPUI's `Platform`/`PlatformWindow`. They turn the AccessKit tree on, cache each `TreeUpdate`, keep GPUI's action, frame, and input callbacks, and can take the text input handler. **`platform/generated_{pre,fast}.rs` are generated** by `tools/gen_delegate.py` from each engine's `src/platform.rs`. Never edit them by hand; rerun the generator on every GPUI or gpui-fast upgrade, then re-verify design doc §13.
+- `runtime.rs`: one foreground task per command. `sync()` yields, then forces a frame on every window so the cached trees are current. Tiers: `AgentApp::dispatch` → the element (AccessKit action, mouse events, or text through the input handler) → built-in verbs (`key`, `type`, `action`, `windows`, `target_window`).
+- `tree.rs`: AccessKit → `Node`. `Selector::Id` matches `accessibility_id` (AccessKit `author_id`).
+- `test.rs`: `test::run` drives a headless application. GPUI's `TestAppContext` can't be used: its platform is crate-private, so the decorator can't wrap it.
+- `lib.rs`: `gpui_agent::gpui` re-exports the selected engine (`gpui`, or `gpui-fast` when that feature is on; with both on, fast wins). Crate code, tests, and the demo name GPUI types only through it.
+- Screenshots: `screenshot-render` (needs GPUI `test-support`) and `screenshot-capture` (`xcap`), both Windows/macOS only.
 
 ## Resolved version bindings (egui 0.36 — re-verify on every egui upgrade)
 

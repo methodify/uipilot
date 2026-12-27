@@ -17,11 +17,11 @@ pub(crate) fn serve(hub: CommandHub, path: PathBuf) {
             let listener = match UnixListener::bind(&path) {
                 Ok(l) => l,
                 Err(e) => {
-                    log::error!("egui_agent: failed to bind UDS {path:?}: {e}");
+                    log::error!("agent: failed to bind UDS {path:?}: {e}");
                     return;
                 }
             };
-            log::info!("egui_agent: listening on UDS {path:?}");
+            log::info!("agent: listening on UDS {path:?}");
             for stream in listener.incoming() {
                 let Ok(stream) = stream else { continue };
                 let hub = hub.clone();
@@ -31,7 +31,7 @@ pub(crate) fn serve(hub: CommandHub, path: PathBuf) {
                         let reader = BufReader::new(match stream.try_clone() {
                             Ok(s) => s,
                             Err(e) => {
-                                log::warn!("egui_agent: UDS clone failed: {e}");
+                                log::warn!("agent: UDS clone failed: {e}");
                                 return;
                             }
                         });

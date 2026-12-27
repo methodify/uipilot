@@ -17,11 +17,11 @@ pub(crate) fn serve(hub: CommandHub, port: u16) {
             let listener = match TcpListener::bind(("127.0.0.1", port)) {
                 Ok(l) => l,
                 Err(e) => {
-                    log::error!("egui_agent: failed to bind 127.0.0.1:{port}: {e}");
+                    log::error!("agent: failed to bind 127.0.0.1:{port}: {e}");
                     return;
                 }
             };
-            log::info!("egui_agent: listening on ws://127.0.0.1:{port}");
+            log::info!("agent: listening on ws://127.0.0.1:{port}");
             for stream in listener.incoming() {
                 let Ok(stream) = stream else { continue };
                 let hub = hub.clone();
@@ -37,7 +37,7 @@ fn serve_socket(hub: CommandHub, stream: std::net::TcpStream) {
     let mut ws = match tungstenite::accept(stream) {
         Ok(ws) => ws,
         Err(e) => {
-            log::warn!("egui_agent: WS handshake failed: {e}");
+            log::warn!("agent: WS handshake failed: {e}");
             return;
         }
     };

@@ -10,7 +10,7 @@ pub(crate) fn serve(hub: CommandHub) {
             let stdin = std::io::stdin().lock();
             let stdout = std::io::stdout().lock();
             super::serve_connection(&hub, stdin, stdout);
-            log::info!("egui_agent: stdio transport reached EOF");
+            log::info!("agent: stdio transport reached EOF");
         })
         .expect("failed to spawn stdio transport thread");
 }

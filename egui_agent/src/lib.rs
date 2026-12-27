@@ -52,27 +52,33 @@
 
 mod agent;
 mod app;
-mod audit;
-mod config;
 mod control;
 pub mod events;
-mod hub;
-mod predicate;
-mod protocol;
 pub mod registry;
-mod snapshot;
 pub mod widgets;
 
-#[cfg(any(
-    all(feature = "uds", unix),
-    feature = "ws",
-    feature = "stdio",
-    feature = "pipe"
-))]
-mod transport;
-
+// The toolkit-neutral core lives in `agent_core`; these aliases keep the
+// crate's internal paths (and its public API) unchanged.
+pub(crate) use agent_core::audit;
 #[cfg(any(all(feature = "uds", unix), feature = "pipe"))]
-pub mod client;
+pub use agent_core::client;
+pub(crate) mod config {
+    pub use agent_core::{Auth, Config, SettleUntil, Transport};
+}
+pub(crate) mod hub {
+    pub use agent_core::{CommandHub, Envelope};
+}
+pub(crate) mod predicate {
+    pub use agent_core::eval_predicate as eval;
+}
+pub(crate) mod protocol {
+    pub use agent_core::{
+        AgentError, Command, Predicate, Response, ResponseBody, Selector, WireRequest, WireResponse,
+    };
+}
+pub(crate) mod snapshot {
+    pub use agent_core::{roles, Node, Snapshot, ToSnapshot};
+}
 
 #[cfg(feature = "accesskit-introspection")]
 pub mod introspection;
@@ -93,6 +99,9 @@ pub use protocol::{
     AgentError, Command, Predicate, Response, ResponseBody, Selector, WireRequest, WireResponse,
 };
 pub use snapshot::{roles, Node, Snapshot, ToSnapshot};
+
+#[cfg(feature = "accesskit-introspection")]
+pub use introspection::SnapshotExt;
 
 #[cfg(feature = "test-harness")]
 pub use test_harness::TestHarness;

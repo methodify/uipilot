@@ -101,13 +101,16 @@ impl<A: AgentApp> Agent<A> {
     /// Lifecycle pre-pass: advance pending commands, then drain and execute
     /// newly queued ones. Runs on the UI thread before the app's UI.
     pub fn pre_frame(&mut self, ctx: &egui::Context) {
-        self.hub.bind_context_if_needed(ctx);
+        {
+            let ctx = ctx.clone();
+            self.hub.set_waker_if_unset(move || ctx.request_repaint());
+        }
         #[cfg(feature = "accesskit-introspection")]
         crate::introspection::ensure_installed(ctx);
         self.advance_pending(ctx);
         // Drain everything queued so far; commands arriving mid-frame wait for
         // the next repaint (transports request one on enqueue).
-        while let Ok(env) = self.hub.shared.rx.try_recv() {
+        while let Some(env) = self.hub.try_recv() {
             self.execute(env, ctx);
         }
         // Schedule here as well as in post_frame: when the window is hidden,

@@ -16,10 +16,10 @@ eframe = ["dep:eframe", "eframe/x11", "eframe/wayland"]
 # Enable this when your app uses eframe's glow renderer (the eframe default).
 glow = ["eframe", "eframe/glow"]
 # Transports
-uds = []
-ws = ["dep:tungstenite"]
-stdio = []
-pipe = ["dep:interprocess"]
+uds = ["agent_core/uds"]
+ws = ["agent_core/ws"]
+stdio = ["agent_core/stdio"]
+pipe = ["agent_core/pipe"]
 # Introspection via the AccessKit tree egui already builds.
 accesskit-introspection = ["dep:accesskit"]
 # Screenshot fallback command (PNG of the current frame; requires a backend that honors ViewportCommand::Screenshot).
@@ -28,17 +28,15 @@ screenshot = ["dep:image", "dep:base64"]
 test-harness = ["dep:egui_kittest"]
 
 [dependencies]
+agent_core = { path = "../agent_core", default-features = false }
 egui.workspace = true
 eframe = { workspace = true, optional = true }
 accesskit = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 flume.workspace = true
-thiserror.workspace = true
 log.workspace = true
 egui_kittest = { workspace = true, optional = true }
-tungstenite = { version = "0.28", optional = true }
-interprocess = { version = "2", optional = true }
 image = { version = "0.25", optional = true, default-features = false, features = ["png"] }
 base64 = { version = "0.22", optional = true }
 
@@ -50,3 +48,6 @@ egui_agent_macros = { path = "../egui_agent_macros" }
 egui_kittest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# The transport tests connect with their own clients.
+tungstenite = "0.28"
+interprocess = "2"

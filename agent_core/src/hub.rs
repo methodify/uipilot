@@ -1,29 +1,31 @@
 //! The command queue bridging transport threads and the UI thread.
 //!
-//! Transports enqueue `(Command, reply sender)` and wake the UI with
-//! `request_repaint()`; `Agent<A>` drains the queue inside `update()`.
+//! Transports enqueue `(Command, reply sender)` and wake the UI through the hub's waker;
+//! the toolkit integration drains the queue on the UI thread.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use crate::config::Config;
+use crate::config::{Config, Transport};
 use crate::protocol::{AgentError, Command, Response};
 
 /// One queued command plus its reply channel (a bounded-1 flume channel acts
 /// as the oneshot; flume serves both sync and async consumers).
-pub(crate) struct Envelope {
+pub struct Envelope {
     pub cmd: Command,
     pub reply: flume::Sender<Response>,
 }
+
+type Waker = Arc<dyn Fn() + Send + Sync>;
 
 /// Shared state between `Control`, transports, and the UI-side `Agent<A>`.
 pub(crate) struct HubShared {
     pub cfg: Config,
     pub tx: flume::Sender<Envelope>,
     pub rx: flume::Receiver<Envelope>,
-    /// Cloned egui context, bound once the app starts; used purely to
-    /// request repaints from transport threads.
-    pub ctx: Mutex<Option<egui::Context>>,
+    /// Wakes the UI thread (for example by requesting a repaint). The toolkit
+    /// integration sets it once the app starts.
+    pub waker: Mutex<Option<Waker>>,
 }
 
 /// Enqueue-and-await handle used by transports, the MCP adapter, and tests.
@@ -98,27 +100,76 @@ impl CommandHub {
         }
     }
 
-    /// Bind lazily from the UI thread if `Control::bind_context` wasn't called.
-    pub(crate) fn bind_context_if_needed(&self, ctx: &egui::Context) {
-        let mut guard = self.shared.ctx.lock().unwrap();
+    /// Sets the waker only if none is set yet.
+    pub fn set_waker_if_unset(&self, waker: impl Fn() + Send + Sync + 'static) {
+        let mut guard = self.shared.waker.lock().unwrap();
         if guard.is_none() {
-            *guard = Some(ctx.clone());
+            *guard = Some(Arc::new(waker));
         }
     }
 
-    pub(crate) fn bind_context(&self, ctx: egui::Context) {
-        *self.shared.ctx.lock().unwrap() = Some(ctx);
-        // Wake immediately in case commands queued before the app started.
+    /// Sets the function that wakes the UI thread, then calls it once in case
+    /// commands were queued before the app started.
+    pub fn set_waker(&self, waker: impl Fn() + Send + Sync + 'static) {
+        *self.shared.waker.lock().unwrap() = Some(Arc::new(waker));
         self.request_repaint();
     }
 
-    pub(crate) fn request_repaint(&self) {
-        if let Some(ctx) = self.shared.ctx.lock().unwrap().as_ref() {
-            ctx.request_repaint();
+    /// Wakes the UI thread so it drains the queue or re-checks a pending command.
+    pub fn request_repaint(&self) {
+        // Clone out of the lock: the waker may take its own locks.
+        let waker = self.shared.waker.lock().unwrap().clone();
+        if let Some(waker) = waker {
+            waker();
         }
     }
 
-    pub(crate) fn config(&self) -> &Config {
+    /// The next queued command, if any. Call this on the UI thread.
+    pub fn try_recv(&self) -> Option<Envelope> {
+        self.shared.rx.try_recv().ok()
+    }
+
+    /// Creates the queue. No transport runs until [`Self::start_transport`].
+    pub fn new(cfg: Config) -> Self {
+        let (tx, rx) = flume::unbounded();
+        Self {
+            shared: Arc::new(HubShared {
+                cfg,
+                tx,
+                rx,
+                waker: Mutex::new(None),
+            }),
+        }
+    }
+
+    /// Starts the configured transport, if any. Does nothing when the config is disabled.
+    pub fn start_transport(&self) {
+        if !self.shared.cfg.enabled {
+            log::info!("agent: control channel disabled by config");
+            return;
+        }
+        match &self.shared.cfg.transport {
+            Transport::None => {}
+            #[cfg(all(feature = "uds", unix))]
+            Transport::UnixSocket(path) => {
+                crate::transport::uds::serve(self.clone(), path.clone());
+            }
+            #[cfg(feature = "ws")]
+            Transport::WebSocket { port } => {
+                crate::transport::ws::serve(self.clone(), *port);
+            }
+            #[cfg(feature = "stdio")]
+            Transport::Stdio => {
+                crate::transport::stdio::serve(self.clone());
+            }
+            #[cfg(feature = "pipe")]
+            Transport::Pipe(name) => {
+                crate::transport::pipe::serve(self.clone(), name.clone());
+            }
+        }
+    }
+
+    pub fn config(&self) -> &Config {
         &self.shared.cfg
     }
 }

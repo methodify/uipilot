@@ -1,14 +1,16 @@
 [workspace]
 resolver = "2"
 members = [
+    "agent_core",
     "egui_agent",
     "egui_agent_macros",
     "egui_agent_mcp",
+    "gpui_agent",
     "examples/demo_app",
 ]
 
 [workspace.package]
-version = "0.3.3"
+version = "0.4.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/methodify/egui_agent"

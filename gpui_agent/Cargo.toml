@@ -1,0 +1,71 @@
+[package]
+name = "gpui_agent"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+repository.workspace = true
+description = "Agent control channel for GPUI apps: semantic commands and structured snapshots, wire-compatible with egui_agent."
+
+[features]
+default = ["gpui-pre", "x11", "wayland", "uds"]
+# The GPUI engine. `gpui-pre` is Zed's GPUI from crates.io; `gpui-fast` is the Longbridge fork.
+# Turn default features off to select `gpui-fast` alone. With both on, `gpui-fast` is used.
+gpui-pre = ["dep:gpui", "dep:gpui_platform"]
+gpui-fast = ["dep:gpui_fast", "dep:gpui_fast_platform"]
+# Transports
+uds = ["agent_core/uds"]
+ws = ["agent_core/ws"]
+stdio = ["agent_core/stdio"]
+pipe = ["agent_core/pipe"]
+# Mirror gpui's features of the same names: they change the platform traits this crate forwards.
+x11 = ["gpui?/x11", "gpui_platform?/x11", "gpui_fast?/x11", "gpui_fast_platform?/x11"]
+wayland = ["gpui?/wayland", "gpui_platform?/wayland", "gpui_fast?/wayland", "gpui_fast_platform?/wayland"]
+test-support = [
+    "gpui?/test-support",
+    "gpui_platform?/test-support",
+    "gpui_fast?/test-support",
+    "gpui_fast_platform?/test-support",
+    "dep:image",
+]
+# The `screenshot` command. Enable either or both; see src/screenshot.rs.
+# Renders the frame with GPUI's own renderer (Windows and macOS). Turns on GPUI's `test-support`.
+screenshot-render = ["test-support", "dep:base64"]
+# Captures the window through the operating system, with the `xcap` crate (Windows and macOS).
+screenshot-capture = ["dep:xcap", "dep:image", "dep:base64"]
+
+[dependencies]
+agent_core = { path = "../agent_core", default-features = false }
+flume.workspace = true
+image = { version = "0.25", optional = true, default-features = false, features = ["png"] }
+base64 = { version = "0.22", optional = true }
+gpui = { version = "0.3", default-features = false, optional = true }
+gpui_platform = { version = "0.3", default-features = false, optional = true }
+gpui_fast = { package = "gpui-fast", version = "0.1.23", default-features = false, optional = true }
+gpui_fast_platform = { package = "gpui-fast-platform", version = "0.1.23", default-features = false, optional = true }
+anyhow = "1"
+futures = "0.3"
+smallvec = "1"
+log.workspace = true
+raw-window-handle = "0.6"
+serde.workspace = true
+serde_json.workspace = true
+
+# Not on Linux: there `xcap` needs PipeWire headers, and Wayland has no window capture without a portal prompt.
+[target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
+xcap = { version = "0.11", optional = true }
+
+# `PlatformWindow::get_raw_handle` returns an `HWND`, and hidden windows need `SetWindowPos`.
+# Keep the version equal to GPUI's.
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+# Turns on what the tests and the demo use, so plain `cargo test` covers them.
+# No default features here, so that `--no-default-features --features gpui-fast` links one engine.
+gpui_agent = { path = ".", default-features = false, features = ["pipe"] }
+flume.workspace = true
+serde_json.workspace = true
+
+[[example]]
+name = "demo"
+path = "examples/demo/main.rs"

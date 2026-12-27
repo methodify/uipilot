@@ -52,6 +52,10 @@ pub struct Node {
         with = "crate::protocol::opt_u64_as_string"
     )]
     pub node_id: Option<u64>,
+    /// Extra state that has no dedicated field, such as `expanded`, `selected`,
+    /// `description`, or `placeholder`. Absent when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attrs: Option<serde_json::Map<String, Value>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub children: Vec<Node>,
 }
@@ -72,6 +76,7 @@ impl Node {
             actions: Vec::new(),
             rect: None,
             node_id: None,
+            attrs: None,
             children: Vec::new(),
         }
     }
@@ -146,6 +151,14 @@ impl Node {
 
     pub fn with_rect(mut self, rect: [f32; 4]) -> Self {
         self.rect = Some(rect);
+        self
+    }
+
+    /// Sets one entry of [`Node::attrs`].
+    pub fn with_attr(mut self, name: impl Into<String>, value: impl Into<Value>) -> Self {
+        self.attrs
+            .get_or_insert_with(Default::default)
+            .insert(name.into(), value.into());
         self
     }
 

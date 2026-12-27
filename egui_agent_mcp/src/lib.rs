@@ -6,14 +6,14 @@
 //! domain socket (Linux/macOS) or a named pipe / local socket (Windows).
 //!
 //! No async runtime: MCP's stdio transport is a line protocol, and the app
-//! connection is the blocking `egui_agent::client`.
+//! connection is the blocking `agent_core::client`.
 
 use std::io::{BufRead, Write};
 #[cfg(unix)]
 use std::path::PathBuf;
 
-use egui_agent::client::Client;
-use egui_agent::{AgentError, Command, Predicate, Response, Selector};
+use agent_core::client::Client;
+use agent_core::{AgentError, Command, Predicate, Response, Selector};
 use serde_json::{json, Value};
 
 /// Supported MCP protocol revisions (newest first).
@@ -103,10 +103,10 @@ impl AppConnection {
         let token = self.token.as_deref();
         match &self.endpoint {
             #[cfg(unix)]
-            Endpoint::Uds(path) => Ok(AnyClient::Uds(egui_agent::client::connect_uds(
+            Endpoint::Uds(path) => Ok(AnyClient::Uds(agent_core::client::connect_uds(
                 path, token,
             )?)),
-            Endpoint::Pipe(name) => Ok(AnyClient::Pipe(egui_agent::client::connect_pipe(
+            Endpoint::Pipe(name) => Ok(AnyClient::Pipe(agent_core::client::connect_pipe(
                 name, token,
             )?)),
         }
@@ -405,9 +405,9 @@ fn handle_request(
     }
 }
 
-fn tool_ok(body: &egui_agent::ResponseBody) -> Value {
+fn tool_ok(body: &agent_core::ResponseBody) -> Value {
     // Screenshots become proper MCP image content; everything else is JSON text.
-    if let egui_agent::ResponseBody::Image { format, data, .. } = body {
+    if let agent_core::ResponseBody::Image { format, data, .. } = body {
         return json!({
             "content": [{ "type": "image", "data": data, "mimeType": format!("image/{format}") }],
             "isError": false

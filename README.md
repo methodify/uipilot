@@ -4,6 +4,8 @@ A reusable **agent control channel** for [egui](https://github.com/emilk/egui)/e
 
 Integration is one trait + one wrap call. Everything else — transport, queuing, repaint pumping, MCP exposure — lives in the crate.
 
+> **Building with GPUI?** The sister crate `gpui_agent` gives GPUI apps the same control channel, over the same wire protocol and tools. See **[docs/USAGE_GPUI.md](docs/USAGE_GPUI.md)**.
+
 > **Not on crates.io yet** — consume it straight from GitHub. **[docs/USAGE.md](docs/USAGE.md)** walks through adding the git dependency, installing the MCP server/CLI with `cargo install --git`, connecting an MCP host, and using the test harness.
 
 ```rust
@@ -60,10 +62,13 @@ Or connect an MCP host (e.g. Claude) to `egui-agent-mcp --socket /tmp/myapp.agen
 
 | Crate | What |
 |---|---|
-| `egui_agent` | Core: protocol, queue, `AgentApp`, `Agent<A>` wrapper, transports (feature-gated), test harness |
-| `egui_agent_mcp` | MCP stdio server (`egui-agent-mcp`) + CLI/REPL driver (`egui-agent-cli`) |
+| `agent_core` | Toolkit-neutral core: protocol, queue, transports (feature-gated), client |
+| `egui_agent` | egui/eframe integration: `AgentApp`, `Agent<A>` wrapper, registered widgets, test harness. Re-exports the core |
+| `gpui_agent` | GPUI integration: platform decorator, `AgentApp`/`AgentView`, headless test runner. Re-exports the core |
+| `egui_agent_mcp` | MCP stdio server (`egui-agent-mcp`) + CLI/REPL driver (`egui-agent-cli`), for both toolkits |
 | `egui_agent_macros` | `#[derive(Snapshot)]` for app state structs |
 | `examples/demo_app` | Task-list demo wired for UDS control |
+| `gpui_agent/examples/demo` | GPUI demo wired for UDS (pipe on Windows) control |
 
 ### Features (`egui_agent`)
 

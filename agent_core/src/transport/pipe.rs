@@ -17,18 +17,18 @@ pub(crate) fn serve(hub: CommandHub, name: String) {
             let ns_name = match name.clone().to_ns_name::<GenericNamespaced>() {
                 Ok(n) => n,
                 Err(e) => {
-                    log::error!("egui_agent: invalid pipe name {name:?}: {e}");
+                    log::error!("agent: invalid pipe name {name:?}: {e}");
                     return;
                 }
             };
             let listener: Listener = match ListenerOptions::new().name(ns_name).create_sync() {
                 Ok(l) => l,
                 Err(e) => {
-                    log::error!("egui_agent: failed to create local socket {name:?}: {e}");
+                    log::error!("agent: failed to create local socket {name:?}: {e}");
                     return;
                 }
             };
-            log::info!("egui_agent: listening on local socket {name:?}");
+            log::info!("agent: listening on local socket {name:?}");
             loop {
                 let Ok(stream) = listener.accept() else {
                     continue;
@@ -38,7 +38,7 @@ pub(crate) fn serve(hub: CommandHub, name: String) {
                     .name("egui_agent-pipe-conn".into())
                     .spawn(move || {
                         let Ok(read_half) = stream.try_clone() else {
-                            log::warn!("egui_agent: pipe clone failed");
+                            log::warn!("agent: pipe clone failed");
                             return;
                         };
                         let reader = BufReader::new(StreamRead(read_half));
