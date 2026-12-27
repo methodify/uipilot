@@ -38,6 +38,7 @@ with errors such as "expected `gpui::App`, found `gpui::App`".
 | `pipe` | Windows named-pipe transport; a local socket elsewhere |
 | `ws` | WebSocket transport on 127.0.0.1 |
 | `stdio` | Newline-delimited JSON on stdin and stdout |
+| `runtime_shaders` | Compiles GPUI's Metal shaders when the app starts, not at build time. For a Mac without Xcode's Metal toolchain; no effect elsewhere |
 | `screenshot-render` | The `screenshot` command, drawn by GPUI's renderer. Turns on GPUI's `test-support` feature. Windows and macOS |
 | `screenshot-capture` | The `screenshot` command, captured from the OS with the `xcap` crate. Windows and macOS. Needs an unlocked desktop session with the window on screen |
 
@@ -187,11 +188,23 @@ with `ambiguous_selector`, and you scope it with `target_window`.
 `gpui_agent::test::run` starts the application and hands your test a `Driver`. It needs no
 socket. On Linux the application is headless and needs no display.
 
+GPUI tests need their own runner. On macOS, GPUI must start on the main thread, and quitting the
+app ends the process, so Rust's default harness can't run them. Turn that harness off for the test
+target in `Cargo.toml`:
+
+```toml
+[[test]]
+name = "agent"
+harness = false
+```
+
+Then write the tests in `tests/agent.rs` as plain functions, without `#[test]`, and list them in
+`test_main!`:
+
 ```rust
 use gpui_agent::test::run;
 use gpui_agent::{Config, Selector};
 
-#[test]
 fn increment_updates_the_count() {
     run(
         Config::default(),
@@ -206,12 +219,22 @@ fn increment_updates_the_count() {
         },
     );
 }
+
+gpui_agent::test_main! {
+    increment_updates_the_count,
+}
 ```
+
+`test_main!` runs each test in its own process, one at a time, on every platform. Name filters work
+as usual: `cargo test --test agent increment`. The runner also accepts `--exact`, `--skip`,
+`--list`, and `--nocapture`, and ignores other flags. If you leave a function out of the list, the
+compiler warns that it is unused.
+
+Make `run` the last call in each test. On macOS it doesn't return, so code after it never runs.
 
 GPUI's headless mode can't open windows on Windows or macOS, so there the test runs on the real
 platform. Open windows with `WindowOptions { show: false, focus: false, ..Default::default() }` to
-keep them off screen. `body` starts as soon as `setup` returns. On macOS, GPUI also needs the main thread: put these tests in a test target
-with `harness = false`.
+keep them off screen. `body` starts as soon as `setup` returns.
 
 ## Troubleshooting
 
@@ -222,6 +245,11 @@ with `harness = false`.
 - **`set_value` on a text input returns `not_supported`.** The input's handler doesn't report its
   text for an oversized range. Register `on_a11y_action(Action::SetValue, ...)` on the element, or
   handle `set_value` in `dispatch`.
+- **The build fails on macOS with `cannot execute tool 'metal' due to missing Metal Toolchain`.**
+  Xcode ships the Metal compiler as a separate download. Enable the `runtime_shaders` feature, or
+  install the compiler with `xcodebuild -downloadComponent MetalToolchain`.
+- **A test panics on macOS with `Mac platform not created on main thread`.** The test runs under
+  Rust's default harness. Set `harness = false` and use `test_main!`, as section 6 shows.
 - **Linking fails on Linux with `unable to find library -lxkbcommon-x11`.** Install
   `libxkbcommon-x11-dev`, or build without the `x11` feature.
 - **Linking fails on Windows with `CVT1100: duplicate resource. type:MANIFEST`.** Both engines

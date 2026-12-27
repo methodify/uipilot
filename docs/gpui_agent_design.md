@@ -240,6 +240,19 @@ in for the missing frame clock. GPUI's headless platform refuses to open windows
 macOS, so there `test::run` uses the real platform and tests open their windows hidden. Hidden
 windows on Windows work because of the sizing intercept in section 4.
 
+macOS adds two constraints. GPUI's platform panics unless it is created on the main thread, and
+Rust's test harness runs tests on worker threads. `Platform::quit` also ends the process (it calls
+`[NSApp terminate:]`), so `Application::run` never returns, and one process can run only one test.
+Two pieces handle this:
+
+- `test::run` settles the outcome before the process ends. A panic in `body` exits with status 101,
+  and so does an app that quits before `body` finishes. On other platforms `run` returns, and the
+  panic resumes in the caller.
+- `test_main!` (`test::main`) replaces the default harness in a target with `harness = false`. The
+  parent process starts its own executable once per test and names the test in the
+  `GPUI_AGENT_TEST` environment variable; the child runs that test on its main thread. Tests run
+  one at a time. Every platform uses this path, because Cargo can't set `harness` per platform.
+
 `body` starts as soon as `setup` returns. Windows opened in `setup` exist by then, and `body` can
 open more.
 
@@ -299,6 +312,11 @@ Re-verify these on every upgrade:
 - `Window::render_to_image` exists behind `test-support`.
 - Accessibility action requests are delivered in order, and `Window::on_a11y_action` accepts a
   listener for a node id that no element owns (the sentinel in section 7).
+- macOS: the platform must be created on the main thread, and `Platform::quit` ends the process, so
+  `Application::run` never returns (section 9). Quit observers run before the process exits.
+- macOS: a window opened with `show: false` has its real size, so it needs no sizing intercept.
+- macOS: both engines have a `runtime_shaders` feature on their platform crate, which
+  `gpui_agent/runtime_shaders` turns on. Without it, the build needs Xcode's Metal toolchain.
 - Windows: a window opened with `show: false` has no real size until shown (section 4).
   `WindowParams` carries the bounds as `bounds` in GPUI and as `window_bounds` in gpui-fast.
 

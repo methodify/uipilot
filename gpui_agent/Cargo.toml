@@ -20,6 +20,9 @@ pipe = ["agent_core/pipe"]
 # Mirror gpui's features of the same names: they change the platform traits this crate forwards.
 x11 = ["gpui?/x11", "gpui_platform?/x11", "gpui_fast?/x11", "gpui_fast_platform?/x11"]
 wayland = ["gpui?/wayland", "gpui_platform?/wayland", "gpui_fast?/wayland", "gpui_fast_platform?/wayland"]
+# Compile GPUI's Metal shaders when the app starts, not at build time. Use it on a Mac without
+# Xcode's Metal toolchain. No effect elsewhere.
+runtime_shaders = ["gpui_platform?/runtime_shaders", "gpui_fast_platform?/runtime_shaders"]
 test-support = [
     "gpui?/test-support",
     "gpui_platform?/test-support",
@@ -65,6 +68,11 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsA
 gpui_agent = { path = ".", default-features = false, features = ["pipe"] }
 flume.workspace = true
 serde_json.workspace = true
+
+# GPUI needs the main thread on macOS; `gpui_agent::test_main!` is the runner.
+[[test]]
+name = "agent"
+harness = false
 
 [[example]]
 name = "demo"

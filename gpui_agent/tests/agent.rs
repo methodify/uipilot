@@ -44,7 +44,6 @@ async fn label(agent: &Driver, name: &str) -> Option<String> {
     agent.query(id(name)).await.first()?.label.clone()
 }
 
-#[test]
 fn snapshot_describes_the_window() {
     demo(Config::default(), async |agent, _| {
         let snapshot = agent.snapshot().await;
@@ -69,7 +68,6 @@ fn snapshot_describes_the_window() {
     });
 }
 
-#[test]
 fn click_by_id_label_role_and_node() {
     demo(Config::default(), async |agent, _| {
         agent.click(id("increment")).await.unwrap();
@@ -92,7 +90,6 @@ fn click_by_id_label_role_and_node() {
     });
 }
 
-#[test]
 fn invoke_returns_a_settled_snapshot() {
     demo(Config::default(), async |agent, _| {
         let reply = agent
@@ -133,7 +130,6 @@ fn invoke_returns_a_settled_snapshot() {
     });
 }
 
-#[test]
 fn app_dispatch_comes_first() {
     demo(Config::default(), async |agent, _| {
         let result = agent
@@ -150,7 +146,6 @@ fn app_dispatch_comes_first() {
     });
 }
 
-#[test]
 fn set_value_on_toggle_slider_and_text() {
     demo(Config::default(), async |agent, _| {
         // A toggle: clicked only when the state differs.
@@ -179,7 +174,6 @@ fn set_value_on_toggle_slider_and_text() {
     });
 }
 
-#[test]
 fn typing_and_keys_reach_the_focused_input() {
     demo(Config::default(), async |agent, _| {
         agent.invoke(Some(id("name")), "focus", None).await.unwrap();
@@ -192,7 +186,6 @@ fn typing_and_keys_reach_the_focused_input() {
     });
 }
 
-#[test]
 fn wait_for_sees_events_and_times_out() {
     demo(Config::default(), async |agent, _| {
         agent.click(id("increment")).await.unwrap();
@@ -217,7 +210,6 @@ fn wait_for_sees_events_and_times_out() {
     });
 }
 
-#[test]
 fn errors_are_structured() {
     demo(Config::default(), async |agent, _| {
         let error = agent.click(id("missing")).await;
@@ -236,7 +228,6 @@ fn errors_are_structured() {
     });
 }
 
-#[test]
 fn read_only_rejects_actuation() {
     let cfg = Config {
         read_only: true,
@@ -256,7 +247,6 @@ fn read_only_rejects_actuation() {
     });
 }
 
-#[test]
 fn several_windows_are_addressed_by_target() {
     run(
         Config::default(),
@@ -302,7 +292,6 @@ fn several_windows_are_addressed_by_target() {
 }
 
 #[cfg(unix)]
-#[test]
 fn a_socket_client_drives_the_app() {
     let path = std::env::temp_dir().join(format!("gpui_agent_test_{}.sock", std::process::id()));
     let _ = std::fs::remove_file(&path);
@@ -336,4 +325,19 @@ fn a_socket_client_drives_the_app() {
         };
         assert_eq!(nodes[0].label.as_deref(), Some("Count: 1"));
     });
+}
+
+gpui_agent::test_main! {
+    snapshot_describes_the_window,
+    click_by_id_label_role_and_node,
+    invoke_returns_a_settled_snapshot,
+    app_dispatch_comes_first,
+    set_value_on_toggle_slider_and_text,
+    typing_and_keys_reach_the_focused_input,
+    wait_for_sees_events_and_times_out,
+    errors_are_structured,
+    read_only_rejects_actuation,
+    several_windows_are_addressed_by_target,
+    #[cfg(unix)]
+    a_socket_client_drives_the_app,
 }

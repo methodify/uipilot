@@ -23,7 +23,10 @@ versioning follows [SemVer](https://semver.org) (0.x: minor bumps may break).
     `target_window`.
   - Every open window is in the snapshot.
   - `AgentApp` and `AgentView` add app state and verbs; `gpui_agent::emit` records events.
-  - `gpui_agent::test::run` drives a headless app from a test.
+  - `gpui_agent::test::run` drives a headless app from a test. `gpui_agent::test_main!` is the
+    runner for such tests: it gives each one the main thread of its own process, which macOS
+    requires. Use it in a test target with `harness = false`.
+  - The `runtime_shaders` feature builds on a Mac without Xcode's Metal toolchain.
   - Screenshots through two optional features: `screenshot-render` (GPUI's renderer) and
     `screenshot-capture` (the OS, through `xcap`). Windows and macOS.
   - Builds against `gpui` 0.3 (default) or `gpui-fast` 0.1.23+ (the `gpui-fast` feature).

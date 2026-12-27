@@ -24,6 +24,7 @@ All milestones M0–M5 implemented and tested (50+ tests, headless via `egui_kit
 - Live demo: `DEMO_AGENT=1 cargo run -p demo_app`, then drive it with
   `cargo run -p egui_agent_mcp --bin egui-agent-cli -- --socket /tmp/egui_agent_demo.sock snapshot`
 - GPUI: `cargo test -p gpui_agent` (headless, real GPUI event loop). Add `--features gpui-fast` to run the same tests against the fork (on Windows: `--no-default-features --features gpui-fast`, because two engines don't link there). Live demo: `GPUI_DEMO_AGENT=1 cargo run -p gpui_agent --example demo` (add `GPUI_DEMO_HEADLESS=1` for no window), socket `/tmp/gpui_agent_demo.sock`.
+- GPUI on macOS: without Xcode's Metal toolchain, add `--features runtime_shaders`. GPUI tests go in a `harness = false` target and must be listed in `test_main!`.
 - GPUI links `libxkbcommon-x11` on Linux. If the `-dev` package is missing, either install it or build with `--no-default-features --features gpui-pre,wayland,uds`.
 
 ## Architecture
