@@ -34,6 +34,9 @@
 //!     }
 //! }
 //!
+//! # #[cfg(not(unix))]
+//! # fn main() {}
+//! # #[cfg(unix)]
 //! fn main() -> eframe::Result {
 //!     let control = egui_agent::Control::spawn(egui_agent::Config {
 //!         transport: egui_agent::Transport::UnixSocket("/tmp/myapp.agent.sock".into()),

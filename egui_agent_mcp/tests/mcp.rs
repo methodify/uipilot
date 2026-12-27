@@ -18,6 +18,7 @@ impl egui_agent::AgentApp for MiniApp {}
 
 /// Which control-channel flavor a session should use.
 enum Channel {
+    #[cfg(unix)]
     Uds,
     Pipe,
 }
@@ -34,6 +35,7 @@ fn run_session_over(channel: Channel, requests: Vec<Value>, token: Option<&str>)
     let _ = std::fs::remove_file(&sock);
 
     let (transport, endpoint) = match channel {
+        #[cfg(unix)]
         Channel::Uds => (
             Transport::UnixSocket(sock.clone()),
             egui_agent_mcp::Endpoint::Uds(sock.clone()),
@@ -99,8 +101,13 @@ fn run_session_over(channel: Channel, requests: Vec<Value>, token: Option<&str>)
         .collect()
 }
 
+/// Over a Unix socket where there is one, and over a named pipe on Windows.
 fn run_session(requests: Vec<Value>, token: Option<&str>) -> Vec<Value> {
-    run_session_over(Channel::Uds, requests, token)
+    #[cfg(unix)]
+    let channel = Channel::Uds;
+    #[cfg(not(unix))]
+    let channel = Channel::Pipe;
+    run_session_over(channel, requests, token)
 }
 
 #[test]

@@ -57,6 +57,11 @@ versioning follows [SemVer](https://semver.org) (0.x: minor bumps may break).
 - The audit log target is `agent::audit` (was `egui_agent::audit`), and transport log lines
   start with `agent:`.
 
+### Fixed
+
+- The test suites of `egui_agent` and `egui_agent_mcp` build and pass on Windows. Tests that
+  need a Unix socket are skipped there, and the MCP session tests use a named pipe.
+
 ### Wire compatibility
 
 - No change to existing messages. 0.3.x and 0.4.0 tools work against 0.5.0 apps and the reverse.

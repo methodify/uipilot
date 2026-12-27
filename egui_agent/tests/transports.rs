@@ -9,7 +9,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+// Some of these serve only the Unix-socket tests.
+#[cfg_attr(not(unix), allow(unused_imports))]
 use egui_agent::{Auth, Command, Config, Control, ResponseBody, Selector, Transport};
+#[cfg_attr(not(unix), allow(unused_imports))]
 use serde_json::json;
 
 /// Minimal registry-only app shared by the transport tests.
@@ -48,6 +51,7 @@ fn pump(agent: egui_agent::Agent<EchoApp>, done: Arc<AtomicBool>) {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn uds_round_trip_with_auth() {
     let dir = std::env::temp_dir().join(format!("egui_agent_test_{}", std::process::id()));
@@ -263,6 +267,7 @@ fn pipe_round_trip() {
 /// Regression: a long `wait_for` must not be killed by the transport's
 /// liveness guard (`request_timeout`), and the transport re-pumps repaints so
 /// the predicate keeps evaluating.
+#[cfg(unix)]
 #[test]
 fn long_wait_for_outlives_the_liveness_guard() {
     let dir = std::env::temp_dir().join(format!("egui_agent_test_{}", std::process::id()));
