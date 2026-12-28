@@ -6,8 +6,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
-egui_agent = { path = "../../egui_agent", features = ["uds", "pipe", "stdio", "accesskit-introspection", "screenshot", "glow"] }
-egui_agent_macros = { path = "../../egui_agent_macros" }
+uipilot_egui = { path = "../../uipilot_egui", features = ["uds", "pipe", "stdio", "accesskit-introspection", "screenshot", "glow"] }
 eframe = { workspace = true, features = ["glow", "wayland", "x11", "default_fonts", "accesskit"] }
 egui.workspace = true
 serde.workspace = true
@@ -15,4 +14,4 @@ serde_json.workspace = true
 env_logger = "0.11"
 
 [dev-dependencies]
-egui_agent = { path = "../../egui_agent", features = ["uds", "test-harness"] }
+uipilot_egui = { path = "../../uipilot_egui", features = ["uds", "test-harness"] }

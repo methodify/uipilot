@@ -1,10 +1,112 @@
 # Changelog
 
-All notable changes to this workspace (`egui_agent`, `egui_agent_mcp`,
-`egui_agent_macros`) are documented here. Versions are shared across the
+All notable changes to this project (`uipilot_core`, `uipilot_egui`, `uipilot_gpui`,
+`uipilot`, `uipilot_macros`; named `egui_agent` before 0.5.0) are documented here. Versions are shared across the
 workspace. Format follows [Keep a Changelog](https://keepachangelog.com);
 versioning follows [SemVer](https://semver.org) (0.x: minor bumps may break).
 
+## [0.5.0] - 2026-12-27
+
+The first release on crates.io, under a new name.
+
+### Renamed
+
+- **The project is now `uipilot`.** The crate names `gpui_agent` and `agent_core` belong to
+  other projects on crates.io, so the family took one name.
+
+  | Before | Now |
+  |---|---|
+  | crate `egui_agent` | `uipilot_egui` |
+  | crate `gpui_agent` (new in this release) | `uipilot_gpui` |
+  | crate `agent_core` (new in this release) | `uipilot_core` |
+  | crate `egui_agent_macros` | `uipilot_macros` |
+  | crate `egui_agent_mcp` | `uipilot` |
+  | binary `egui-agent-cli` | `uipilot` |
+  | binary `egui-agent-mcp` | `uipilot-mcp` |
+  | `EGUI_AGENT_SOCKET`, `EGUI_AGENT_PIPE`, `EGUI_AGENT_TOKEN` | `UIPILOT_SOCKET`, `UIPILOT_PIPE`, `UIPILOT_TOKEN` |
+  | repository `methodify/egui_agent` | `methodify/uipilot` |
+
+  To migrate an app, change the dependency to `uipilot_egui = "0.5"` and replace `egui_agent::`
+  with `uipilot_egui::`. Types, traits, features, and the wire protocol keep their names. The
+  old environment variables are no longer read. The MCP server reports its name as
+  `uipilot-mcp`.
+- The docs moved: user docs are the pages under `docs/` (published at https://ui-pilot.dev),
+  and replace `docs/USAGE.md`. The design notes are `docs/design-egui.md` and
+  `docs/design-gpui.md`.
+
+### Added
+
+- **A documentation site**, https://ui-pilot.dev, built from the markdown in `docs/` by the
+  generator in `site/`. It also publishes each page's markdown, `llms.txt`, and `llms-full.txt`
+  for agents.
+- **`uipilot_gpui`: the same control channel for GPUI apps.** It speaks the `uipilot_egui` wire
+  protocol, so `uipilot-mcp` and `uipilot` drive a GPUI app unchanged. See
+  `docs/gpui/quickstart.md` to use it and `docs/design-gpui.md` for the design.
+  - Snapshots come from the AccessKit tree GPUI builds. A platform decorator
+    (`uipilot_gpui::platform`) turns the tree on, reads it, and sends actions back, so an app
+    needs two lines of setup and no per-widget code.
+  - `Selector::Id` matches GPUI's `accessibility_id`.
+  - Element actions: `click`, `focus`, `blur`, any AccessKit action the element listens for,
+    and `double_click`, `right_click`, `hover`, `scroll`.
+  - `set_value` on elements with a `SetValue` listener, on toggles, and on text inputs.
+  - Built-in verbs: `key`, `type`, `action` (a registered GPUI action), `windows`, and
+    `target_window`.
+  - Every open window is in the snapshot.
+  - `AgentApp` and `AgentView` add app state and verbs; `uipilot_gpui::emit` records events.
+  - `uipilot_gpui::test::run` drives a headless app from a test. `uipilot_gpui::test_main!` is the
+    runner for such tests: it gives each one the main thread of its own process, which macOS
+    requires. Use it in a test target with `harness = false`.
+  - The `font-kit` feature (on by default) turns on GPUI's text backend on macOS. If you turn
+    default features off, add it back, or a macOS app draws no text.
+  - The `runtime_shaders` feature builds on a Mac without Xcode's Metal toolchain.
+  - Screenshots through two optional features: `screenshot-render` (GPUI's renderer) and
+    `screenshot-capture` (the OS, through `xcap`). Windows and macOS.
+  - Builds against `gpui` 0.3 (default) or `gpui-fast` 0.1.23+ (the `gpui-fast` feature).
+  - On Windows, a window opened hidden (`show: false`) is given its real size, so an agent
+    can click in it before the app shows it.
+- **`uipilot_core`: the toolkit-neutral core as its own crate.** It holds the protocol,
+  snapshots, predicates, command queue, transports, client, and event buffer. `uipilot_egui`
+  re-exports all of it, so existing paths such as `uipilot_egui::Command` and
+  `uipilot_egui::client` are unchanged.
+- **`Node::attrs`**: an optional map on snapshot nodes for state with no dedicated field
+  (`expanded`, `selected`, `description`, `placeholder`). `uipilot_gpui` fills it. The field
+  is omitted when empty, and older tools ignore it.
+
+### Changed
+
+- **The 0.4.0 changes (egui 0.37) are on the main line.** 0.4.0 was tagged on a branch cut from
+  0.3.2. This release joins it with 0.3.3, so it builds against egui, eframe, and egui_kittest
+  0.37 and accesskit 0.25, and it has the license files.
+- `uipilot_gpui` is a workspace of its own inside the repository, with its own lockfile. GPUI 0.3
+  and egui 0.37 need versions of `unicode-properties` that one lockfile can't hold. This
+  affects contributors only: run cargo commands for it from `uipilot_gpui/`.
+- `uipilot` depends on `uipilot_core`, not `uipilot_egui`, so installing the tools no
+  longer compiles egui.
+- `Snapshot::from_accesskit` is now a method of the `uipilot_egui::SnapshotExt` trait, because
+  `Snapshot` moved to `uipilot_core`. Add `use uipilot_egui::SnapshotExt;` where you call it.
+- The audit log target is `agent::audit` (was `egui_agent::audit`), and transport log lines
+  start with `agent:`.
+
+### Fixed
+
+- The test suites of `uipilot_egui` and `uipilot` build and pass on Windows. Tests that
+  need a Unix socket are skipped there, and the MCP session tests use a named pipe.
+
+### Wire compatibility
+
+- No change to existing messages. 0.3.x and 0.4.0 tools work against 0.5.0 apps and the reverse.
+
+## [0.4.0] - 2026-10-30
+
+### Changed
+
+- **egui 0.37 / eframe 0.37 / egui_kittest 0.37 / accesskit 0.25.** Screenshots use egui 0.37's
+  callback form of `ViewportCommand::Screenshot` (`Context::request_screenshot`): the capture is
+  filed under the viewport that asked, so the `Event::Screenshot` catcher plugin is gone.
+  `Id::new` → `Id::unique` throughout. The test harness turns off kittest's accessible-name check
+  (an agent inspects and drives apps as they are; unlabeled widgets are reached by node id) and
+  bundles egui's default fonts. A collapsing header reports the `button` role (egui 0.37 gives it
+  AccessKit's `DisclosureTriangle`), so label selectors keep working.
 ## [0.3.3] - 2026-11-17
 
 ### Added

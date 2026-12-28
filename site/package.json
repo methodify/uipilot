@@ -1,0 +1,22 @@
+{
+  "name": "uipilot-site",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Static site generator for https://ui-pilot.dev/: renders ../docs/**/*.md and the home page into dist/.",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node serve.mjs --watch --allow-missing",
+    "serve": "node serve.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-mono": "6.0.0",
+    "@fontsource-variable/atkinson-hyperlegible-next": "6.0.0",
+    "highlight.js": "11.13.0",
+    "marked": "18.4.4"
+  }
+}

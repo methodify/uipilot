@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28">
+  <style>.p{fill:#0E2A2D}.l{stroke:#0E2A2D}.n{stroke:#A80F5A}@media (prefers-color-scheme:dark){.p{fill:#E6EFED}.l{stroke:#E6EFED}.n{stroke:#FF8CC0}}</style>
+  <rect class="p" x="2" y="2" width="10" height="10"/>
+  <path class="l" d="M7 12v9h8" fill="none" stroke-width="2"/>
+  <rect class="n" x="15.25" y="15.25" width="10.5" height="10.5" fill="none" stroke-width="2.5"/>
+</svg>

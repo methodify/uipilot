@@ -1,1 +1,4 @@
 target/
+uipilot_gpui/target/
+site/dist/
+site/node_modules/
