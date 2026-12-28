@@ -26,7 +26,7 @@ The tools depend on `uipilot_core` only, so the install does not compile egui or
 
 Keep the tools and the app's crate (`uipilot_egui` or `uipilot_gpui`) on the same version. The
 wire protocol can change between 0.x releases. To install a specific version, run
-`cargo install uipilot --version 0.5.0`.
+`cargo install uipilot --version 0.6.0`.
 
 ## Start a demo app
 

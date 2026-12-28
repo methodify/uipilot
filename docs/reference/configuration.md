@@ -212,7 +212,7 @@ handshake, numbers the requests, and decodes the responses. `uipilot_egui::clien
 
 ```toml
 [dependencies]
-uipilot_core = { version = "0.5", features = ["pipe"] }
+uipilot_core = { version = "0.6", features = ["pipe"] }
 ```
 
 ```rust
@@ -289,7 +289,7 @@ For example, an egui app that serves a pipe on every platform:
 
 ```toml
 [dependencies]
-uipilot_egui = { version = "0.5", features = ["pipe"] }
+uipilot_egui = { version = "0.6", features = ["pipe"] }
 ```
 
 The `uds` feature compiles on Windows and has no effect there: `Transport::UnixSocket` and

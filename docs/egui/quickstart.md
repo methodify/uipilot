@@ -30,7 +30,7 @@ In your app's `Cargo.toml`:
 [dependencies]
 eframe = "0.37"
 egui = "0.37"
-uipilot_egui = "0.5"
+uipilot_egui = "0.6"
 ```
 
 The default features are `eframe` and `uds`: the eframe integration and the Unix socket
@@ -52,7 +52,7 @@ your app in a type that implements `eframe::App`, so its `glow` feature must mat
 ```toml
 # An app that uses the glow renderer:
 eframe = { version = "0.37", features = ["glow"] }
-uipilot_egui = { version = "0.5", features = ["glow"] }
+uipilot_egui = { version = "0.6", features = ["glow"] }
 ```
 
 ## Wrap the app
@@ -203,7 +203,7 @@ transport, which is a Windows named pipe.
 Turn on the `pipe` feature:
 
 ```toml
-uipilot_egui = { version = "0.5", features = ["pipe"] }
+uipilot_egui = { version = "0.6", features = ["pipe"] }
 ```
 
 Then choose the transport by platform:
@@ -251,7 +251,7 @@ If your app runs egui through another integration, turn the `eframe` feature off
 wrapper's two lifecycle methods yourself:
 
 ```toml
-uipilot_egui = { version = "0.5", default-features = false, features = ["uds"] }
+uipilot_egui = { version = "0.6", default-features = false, features = ["uds"] }
 ```
 
 `Agent<A>` has three methods for this:

@@ -19,7 +19,7 @@ snapshot can't describe, such as a chart, a canvas, or a layout problem.
 1. The `screenshot` cargo feature:
 
    ```toml
-   uipilot_egui = { version = "0.5", features = ["screenshot"] }
+   uipilot_egui = { version = "0.6", features = ["screenshot"] }
    ```
 
 2. A backend that delivers screenshots. The wrapper asks egui for a capture with

@@ -25,7 +25,7 @@ Add the crate for your toolkit, then wrap your app. For egui:
 
 ```toml
 [dependencies]
-uipilot_egui = "0.5"
+uipilot_egui = "0.6"
 ```
 
 ```rust

@@ -173,8 +173,8 @@ For a struct of plain state, `uipilot_macros` writes the nodes for you. The deri
 
 ```toml
 [dependencies]
-uipilot_egui = "0.5"
-uipilot_macros = "0.5"
+uipilot_egui = "0.6"
+uipilot_macros = "0.6"
 serde = { version = "1", features = ["derive"] }
 ```
 

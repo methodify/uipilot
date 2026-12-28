@@ -195,7 +195,7 @@ To expose widgets you draw with plain egui calls such as `ui.button("Plus")`, tu
 feature:
 
 ```toml
-uipilot_egui = { version = "0.5", features = ["accesskit-introspection"] }
+uipilot_egui = { version = "0.6", features = ["accesskit-introspection"] }
 ```
 
 Nothing else changes. The wrapper turns on AccessKit in the egui context, reads the

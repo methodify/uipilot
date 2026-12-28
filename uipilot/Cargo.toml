@@ -20,7 +20,7 @@ path = "src/cli.rs"
 
 [dependencies]
 # Only the toolkit-neutral core: the tools drive egui and GPUI apps alike.
-uipilot_core = { version = "0.5.0", path = "../uipilot_core", features = ["uds", "pipe"] }
+uipilot_core = { version = "0.6.0", path = "../uipilot_core", features = ["uds", "pipe"] }
 interprocess = "2"
 serde.workspace = true
 serde_json.workspace = true
