@@ -171,7 +171,7 @@ Limits to know:
 - The token crosses the local transport in clear text. It guards against other local processes
   that don't know it; it is not encryption.
 - A value passed with `--token` is visible in the process list. Both tools can also read the
-  token from an environment variable; `uipilot --help` lists its name.
+  token from the `UIPILOT_TOKEN` environment variable.
 - There is no limit on the number of attempts. Use a long random token.
 
 ## Read-only mode

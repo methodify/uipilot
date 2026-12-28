@@ -1,13 +1,13 @@
-//! Demo app: a small task list driven by egui_agent.
+//! Demo app: a small task list driven by uipilot_egui.
 //!
 //! Run with the control socket enabled:
 //! ```text
 //! DEMO_AGENT=1 cargo run -p demo_app
 //! # then, from another terminal:
-//! cargo run -p egui_agent_mcp --bin egui-agent-cli -- --socket /tmp/egui_agent_demo.sock snapshot
+//! cargo run -p uipilot --bin uipilot -- --socket /tmp/uipilot_egui_demo.sock snapshot
 //! ```
 
-use egui_agent::{Action, ActionResult, AgentApp, Snapshot, SnapshotCtx};
+use uipilot_egui::{Action, ActionResult, AgentApp, Snapshot, SnapshotCtx};
 
 #[derive(Default)]
 struct DemoApp {
@@ -75,24 +75,24 @@ impl AgentApp for DemoApp {
 
 impl eframe::App for DemoApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        ui.heading("egui_agent demo — tasks");
+        ui.heading("uipilot_egui demo — tasks");
 
         ui.horizontal(|ui| {
-            egui_agent::widgets::text_edit_singleline(ui, "new_task", &mut self.new_task);
-            if egui_agent::widgets::button(ui, "add", "Add").clicked() {
+            uipilot_egui::widgets::text_edit_singleline(ui, "new_task", &mut self.new_task);
+            if uipilot_egui::widgets::button(ui, "add", "Add").clicked() {
                 self.add_task();
             }
         });
 
-        egui_agent::widgets::checkbox(ui, "show_done", "Show done", &mut self.show_done);
-        if egui_agent::widgets::button(ui, "clear_done", "Clear done").clicked() {
+        uipilot_egui::widgets::checkbox(ui, "show_done", "Show done", &mut self.show_done);
+        if uipilot_egui::widgets::button(ui, "clear_done", "Clear done").clicked() {
             self.clear_done();
         }
 
         ui.separator();
         for (i, task) in self.tasks.iter_mut().enumerate() {
             if !task.done || self.show_done {
-                egui_agent::widgets::checkbox(
+                uipilot_egui::widgets::checkbox(
                     ui,
                     &format!("task_{i}"),
                     task.text.clone(),
@@ -100,7 +100,7 @@ impl eframe::App for DemoApp {
                 );
             }
         }
-        egui_agent::widgets::expose(ui.ctx(), "task_count", self.tasks.len() as u32);
+        uipilot_egui::widgets::expose(ui.ctx(), "task_count", self.tasks.len() as u32);
     }
 }
 
@@ -109,29 +109,29 @@ fn main() -> eframe::Result {
     // Default: UDS on Linux/macOS, named pipe on Windows.
     // DEMO_AGENT_PIPE=<name> forces the pipe transport on any platform.
     let transport = if let Ok(name) = std::env::var("DEMO_AGENT_PIPE") {
-        egui_agent::Transport::Pipe(name)
+        uipilot_egui::Transport::Pipe(name)
     } else {
         #[cfg(unix)]
         {
-            egui_agent::Transport::UnixSocket("/tmp/egui_agent_demo.sock".into())
+            uipilot_egui::Transport::UnixSocket("/tmp/uipilot_egui_demo.sock".into())
         }
         #[cfg(not(unix))]
         {
-            egui_agent::Transport::Pipe("egui_agent_demo".into())
+            uipilot_egui::Transport::Pipe("uipilot_egui_demo".into())
         }
     };
-    let control = egui_agent::Control::spawn(egui_agent::Config {
+    let control = uipilot_egui::Control::spawn(uipilot_egui::Config {
         transport,
-        auth: egui_agent::Auth::from_env("DEMO_AGENT_TOKEN"),
+        auth: uipilot_egui::Auth::from_env("DEMO_AGENT_TOKEN"),
         enabled: std::env::var("DEMO_AGENT").is_ok(),
         ..Default::default()
     });
     eframe::run_native(
-        "egui_agent demo",
+        "uipilot_egui demo",
         Default::default(),
         Box::new(move |cc| {
             control.bind_context(cc.egui_ctx.clone());
-            Ok(Box::new(egui_agent::wrap(DemoApp::default(), control)))
+            Ok(Box::new(uipilot_egui::wrap(DemoApp::default(), control)))
         }),
     )
 }

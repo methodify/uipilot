@@ -353,12 +353,17 @@ Details:
 
 ## Reference: environment variables
 
-`uipilot` reads three environment variables: one for the socket path, one for the pipe name, and
-one for the auth token. Each one supplies the value of `--socket`, `--pipe`, or `--token` when
-that option is absent. `uipilot-mcp` reads the same three variables.
+`uipilot` reads three environment variables. Each one supplies the value of an option when that
+option is absent. `uipilot-mcp` reads the same three variables.
 
-To see the variable names for the version you installed, run `uipilot --help`. The last line of
-the usage text, which starts with `Env:`, lists them.
+| Variable | Supplies |
+|---|---|
+| `UIPILOT_SOCKET` | `--socket` |
+| `UIPILOT_PIPE` | `--pipe` |
+| `UIPILOT_TOKEN` | `--token` |
+
+Before 0.5.0 these variables were named `EGUI_AGENT_SOCKET`, `EGUI_AGENT_PIPE`, and
+`EGUI_AGENT_TOKEN`. The old names are no longer read.
 
 ## Troubleshooting
 

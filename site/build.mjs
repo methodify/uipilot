@@ -102,7 +102,7 @@ function cargoFacts() {
   const version = pick(root, /\[workspace\.package\][^[]*?\bversion\s*=\s*"([^"]+)"/, 'the workspace version');
   const egui = pick(root, /^egui\s*=\s*"([^"]+)"/m, 'the egui version');
   // The GPUI crate is its own workspace. Its directory is renamed with the project.
-  const gpuiToml = ['uipilot_gpui', 'gpui_agent'].map((d) => path.join(REPO_ROOT, d, 'Cargo.toml')).find((f) => fs.existsSync(f));
+  const gpuiToml = ['uipilot_gpui'].map((d) => path.join(REPO_ROOT, d, 'Cargo.toml')).find((f) => fs.existsSync(f));
   if (!gpuiToml) fail(['Could not find the GPUI crate (uipilot_gpui/Cargo.toml). Update cargoFacts() in site/build.mjs.']);
   const gpui = pick(read(gpuiToml), /^gpui\s*=\s*\{[^}]*\bversion\s*=\s*"([^"]+)"/m, 'the gpui version');
   return { version, minor: version.split('.').slice(0, 2).join('.'), egui, gpui };

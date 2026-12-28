@@ -68,8 +68,8 @@ If the app requires an auth token, add `--token`:
 ```
 
 A value in `args` is visible to other users of the machine in the process list. To keep the token
-out of that list, put it in the host's `env` object for the server instead. The server reads the
-endpoint and the token from environment variables, and `uipilot-mcp --help` lists their names.
+out of that list, put it in the host's `env` object for the server instead, as `UIPILOT_TOKEN`.
+The server also reads the endpoint from `UIPILOT_SOCKET` or `UIPILOT_PIPE`.
 
 In Claude Code, one command registers the server:
 
@@ -376,8 +376,8 @@ uipilot-mcp (--socket <PATH> | --pipe <NAME>) [--token <TOKEN>]
 | `--help`, `-h` | Print the usage text and exit. |
 
 Each of the first three options has an environment variable that supplies its value when the
-option is absent. They are the same variables that the `uipilot` command reads. The `Env:` line
-of the usage text lists their names.
+option is absent: `UIPILOT_SOCKET`, `UIPILOT_PIPE`, and `UIPILOT_TOKEN`. They are the same
+variables that the `uipilot` command reads.
 
 Give exactly one of `--socket` and `--pipe`. With neither, with both, or with an unknown
 argument, the server prints a message to standard error and exits with status `2`.

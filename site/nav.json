@@ -51,9 +51,6 @@
     }
   ],
   "exclude": [
-    "OUTLINE.md",
-    "USAGE.md",
-    "USAGE_GPUI.md",
-    "*_design.md"
+    "design-*.md"
   ]
 }

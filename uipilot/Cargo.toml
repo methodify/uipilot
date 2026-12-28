@@ -1,0 +1,37 @@
+[package]
+name = "uipilot"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Command-line client and MCP server that drive a running uipilot_egui or uipilot_gpui app through semantic commands."
+homepage.workspace = true
+readme = "../README.md"
+keywords.workspace = true
+categories.workspace = true
+
+[[bin]]
+name = "uipilot-mcp"
+path = "src/main.rs"
+
+[[bin]]
+name = "uipilot"
+path = "src/cli.rs"
+
+[dependencies]
+# Only the toolkit-neutral core: the tools drive egui and GPUI apps alike.
+uipilot_core = { version = "0.5.0", path = "../uipilot_core", features = ["uds", "pipe"] }
+interprocess = "2"
+serde.workspace = true
+serde_json.workspace = true
+log = { workspace = true }
+env_logger = "0.11"
+
+[lib]
+name = "uipilot"
+path = "src/lib.rs"
+
+[dev-dependencies]
+uipilot_egui = { path = "../uipilot_egui", features = ["uds"] }
+egui.workspace = true
+egui_kittest.workspace = true

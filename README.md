@@ -1,97 +1,97 @@
-# egui_agent
+# uipilot
 
-A reusable **agent control channel** for [egui](https://github.com/emilk/egui)/eframe apps: let an external agent (MCP host, socket client, or in-process test) drive and introspect your app through **semantic commands and structured snapshots** — not screenshots and pixel coordinates.
+Drive your egui or GPUI app by its structure, not its pixels.
 
-Integration is one trait + one wrap call. Everything else — transport, queuing, repaint pumping, MCP exposure — lives in the crate.
+uipilot gives a native Rust GUI app a control channel. An MCP client, a script, or an in-process
+test reads the app as a tree of named nodes and acts on them by name. It needs no screenshots and
+no pixel coordinates.
 
-> **Building with GPUI?** The sister crate `gpui_agent` gives GPUI apps the same control channel, over the same wire protocol and tools. See **[docs/USAGE_GPUI.md](docs/USAGE_GPUI.md)**.
+**Documentation: [ui-pilot.dev](https://ui-pilot.dev)**, or read the same pages as markdown in
+[`docs/`](docs/index.md).
 
-> **Not on crates.io yet** — consume it straight from GitHub. **[docs/USAGE.md](docs/USAGE.md)** walks through adding the git dependency, installing the MCP server/CLI with `cargo install --git`, connecting an MCP host, and using the test harness.
+| Crate | What it is |
+|---|---|
+| [`uipilot_egui`](https://crates.io/crates/uipilot_egui) | Integration for egui and eframe apps |
+| [`uipilot_gpui`](https://crates.io/crates/uipilot_gpui) | Integration for GPUI apps (`gpui` 0.3 or `gpui-fast`) |
+| [`uipilot`](https://crates.io/crates/uipilot) | The tools: the `uipilot` command-line client and the `uipilot-mcp` MCP server |
+| [`uipilot_core`](https://crates.io/crates/uipilot_core) | The shared core: wire protocol, command queue, transports, client |
+| [`uipilot_macros`](https://crates.io/crates/uipilot_macros) | `#[derive(Snapshot)]` for `uipilot_egui` |
+
+Both integrations speak one wire protocol, so the same tools drive either kind of app.
+
+## A first look
+
+Add the crate for your toolkit, then wrap your app. For egui:
+
+```toml
+[dependencies]
+uipilot_egui = "0.5"
+```
 
 ```rust
-use egui_agent::{AgentApp, Action, ActionResult, Snapshot, SnapshotCtx};
+use uipilot_egui::AgentApp;
 
 #[derive(Default)]
 struct MyApp { count: u32 }
 
-impl AgentApp for MyApp {} // defaults cover registered widgets + AccessKit
+impl AgentApp for MyApp {}
 
 impl eframe::App for MyApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        // Helper draws a normal button AND makes it agent-visible/drivable:
-        if egui_agent::widgets::button(ui, "increment", "+1").clicked() {
+        // A normal button that an agent can also see and click, by the id "increment".
+        if uipilot_egui::widgets::button(ui, "increment", "+1").clicked() {
             self.count += 1;
         }
     }
 }
 
 fn main() -> eframe::Result {
-    let control = egui_agent::Control::spawn(egui_agent::Config {
-        transport: egui_agent::Transport::UnixSocket("/tmp/myapp.agent.sock".into()),
-        auth: egui_agent::Auth::from_env("MYAPP_AGENT_TOKEN"),
-        enabled: std::env::var("MYAPP_AGENT").is_ok(), // inert unless opted in
+    let control = uipilot_egui::Control::spawn(uipilot_egui::Config {
+        transport: uipilot_egui::Transport::UnixSocket("/tmp/myapp.agent.sock".into()),
+        enabled: std::env::var("MYAPP_AGENT").is_ok(), // off unless you opt in
         ..Default::default()
     });
     eframe::run_native("MyApp", Default::default(), Box::new(move |cc| {
         control.bind_context(cc.egui_ctx.clone());
-        Ok(Box::new(egui_agent::wrap(MyApp::default(), control)))
+        Ok(Box::new(uipilot_egui::wrap(MyApp::default(), control)))
     }))
 }
 ```
 
-Then, from anywhere:
+Then drive it:
 
 ```console
-$ egui-agent-cli --socket /tmp/myapp.agent.sock snapshot
-$ egui-agent-cli --socket /tmp/myapp.agent.sock invoke click --target '{"id":"increment"}'
+$ cargo install uipilot
+$ uipilot --socket /tmp/myapp.agent.sock snapshot
+$ uipilot --socket /tmp/myapp.agent.sock invoke click --target '{"id":"increment"}'
 ```
 
-Or connect an MCP host (e.g. Claude) to `egui-agent-mcp --socket /tmp/myapp.agent.sock` and drive the app with the `snapshot` / `query` / `invoke` / `set_value` / `wait_for` / `screenshot` / `custom` tools. On Windows, both tools take `--pipe <name>` to reach an app serving `Transport::Pipe`.
+Or point an MCP client at `uipilot-mcp --socket /tmp/myapp.agent.sock`.
 
-## How it works
+Where to go next:
 
-- **Commands** (`Snapshot`, `Query`, `Invoke`, `SetValue`, `WaitFor`, `Screenshot`, `Custom`) arrive on a transport thread, are queued, and executed **on the UI thread** inside the frame loop — egui state never crosses threads. Every enqueue wakes the (reactive) UI via `request_repaint()`.
-- **Per-command lifecycle**: `Queued → Executed(frame N) → Settled(frame N+1) → Responded`, so post-action snapshots reflect the settled UI, never a stale frame. Settle policy is configurable (`NextFrame` or `Idle { max_frames }`).
-- **Actuation tiers** (first match wins):
-  1. **Semantic dispatch** — `AgentApp::dispatch` routes named actions to the same methods your buttons call.
-  2. **Registered widgets** — `egui_agent::widgets::{button, checkbox, text_edit_singleline, slider, …}` helpers auto-snapshot and auto-actuate under stable semantic ids.
-  3. **AccessKit injection** (`accesskit-introspection` feature) — plain egui widgets are clicked/toggled/typed-into by injecting `ActionRequest`s into the input stream, the same mechanism a screen reader uses. Zero app code.
-- **Introspection**: hand-written snapshots, registry auto-snapshots, and `Snapshot::from_accesskit` (the a11y tree egui already builds) compose freely. Domain events (`egui_agent::events::emit`) surface toasts/navigation to the agent.
+- [egui quickstart](docs/egui/quickstart.md)
+- [GPUI quickstart](docs/gpui/quickstart.md)
+- [Drive an app from the command line](docs/guide/cli.md)
+- [Connect an MCP client](docs/guide/mcp.md)
+- [Security model](docs/guide/security.md): the channel is off unless you enable it, local only,
+  with an optional token, a read-only mode, and an audit log.
 
-## Workspace
+## Formerly egui_agent
 
-| Crate | What |
-|---|---|
-| `agent_core` | Toolkit-neutral core: protocol, queue, transports (feature-gated), client |
-| `egui_agent` | egui/eframe integration: `AgentApp`, `Agent<A>` wrapper, registered widgets, test harness. Re-exports the core |
-| `gpui_agent` | GPUI integration: platform decorator, `AgentApp`/`AgentView`, headless test runner. Re-exports the core |
-| `egui_agent_mcp` | MCP stdio server (`egui-agent-mcp`) + CLI/REPL driver (`egui-agent-cli`), for both toolkits |
-| `egui_agent_macros` | `#[derive(Snapshot)]` for app state structs |
-| `examples/demo_app` | Task-list demo wired for UDS control |
-| `gpui_agent/examples/demo` | GPUI demo wired for UDS (pipe on Windows) control |
+Before 0.5.0 this project was named `egui_agent`, with the sister crate `gpui_agent`. Types,
+features, and the wire protocol kept their names; the crates, the tools, and the tools'
+environment variables changed. The [docs index](docs/index.md) has the full table, and
+[CHANGELOG.md](CHANGELOG.md) has the details.
 
-### Features (`egui_agent`)
+## This repository
 
-`default = ["eframe", "uds"]` · transports: `uds`, `ws`, `stdio`, `pipe` (Windows named pipe / local socket) · `accesskit-introspection` · `screenshot` · `test-harness` (kittest-backed in-process harness) · `glow` (match eframe's glow feature — it changes `App::on_exit`'s signature)
+The root is a cargo workspace for `uipilot_core`, `uipilot_egui`, `uipilot_macros`, `uipilot`, and
+`examples/demo_app`. `uipilot_gpui` is a workspace of its own in `uipilot_gpui/`, because GPUI 0.3
+and egui 0.37 can't share a lockfile; run its cargo commands from that directory.
 
-## Security posture
-
-Off unless opted in (`Config::enabled`), local-only transports (UDS perms / 127.0.0.1), optional auth token, `read_only` mode (observe but never actuate), optional audit log of every command. Gate the crate behind a cargo feature in your app to compile it out of release builds entirely.
-
-## Testing your app with it
-
-The same command layer is drivable in-process via `egui_kittest` — no socket, fully deterministic:
-
-```rust
-let mut h = egui_agent::TestHarness::new(MyApp::default(), |app, ui| { /* app ui */ });
-let snap = h.send(egui_agent::Command::Snapshot).unwrap();
-```
-
-Every app that adopts `egui_agent` gets an integration-test harness for free.
-
-## Version pinning
-
-Built and verified against **egui/eframe/egui_kittest 0.37** and **accesskit 0.25** (the version egui 0.37 pins). The AccessKit capture/injection paths use egui's `Plugin` API (`input_hook`/`output_hook`) — see `docs/egui_agent_design.md` §10/§11 for the design rationale.
+Maintainer design notes are in [docs/design-egui.md](docs/design-egui.md) and
+[docs/design-gpui.md](docs/design-gpui.md). The site generator is in [`site/`](site/README.md).
 
 ## License
 
@@ -102,4 +102,6 @@ Licensed under either of
 
 at your option.
 
-Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in
+the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without
+any additional terms or conditions.
