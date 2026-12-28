@@ -1,0 +1,59 @@
+{
+  "index": "index.md",
+  "groups": [
+    {
+      "id": "guide",
+      "title": "Guide",
+      "pages": [
+        "guide/overview.md",
+        "guide/how-commands-run.md",
+        "guide/cli.md",
+        "guide/mcp.md",
+        "guide/security.md"
+      ]
+    },
+    {
+      "id": "egui",
+      "title": "egui",
+      "lockup": "_egui",
+      "header": "egui",
+      "pages": [
+        "egui/quickstart.md",
+        "egui/widgets.md",
+        "egui/app-state-and-verbs.md",
+        "egui/testing.md",
+        "egui/screenshots-and-viewports.md"
+      ]
+    },
+    {
+      "id": "gpui",
+      "title": "GPUI",
+      "lockup": "_gpui",
+      "header": "GPUI",
+      "pages": [
+        "gpui/quickstart.md",
+        "gpui/elements.md",
+        "gpui/app-state-and-verbs.md",
+        "gpui/testing.md",
+        "gpui/engines-and-platforms.md"
+      ]
+    },
+    {
+      "id": "reference",
+      "title": "Reference",
+      "header": "Reference",
+      "pages": [
+        "reference/commands.md",
+        "reference/selectors-and-predicates.md",
+        "reference/snapshot.md",
+        "reference/configuration.md"
+      ]
+    }
+  ],
+  "exclude": [
+    "OUTLINE.md",
+    "USAGE.md",
+    "USAGE_GPUI.md",
+    "*_design.md"
+  ]
+}

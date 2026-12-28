@@ -1,2 +1,4 @@
 target/
 gpui_agent/target/
+site/dist/
+site/node_modules/

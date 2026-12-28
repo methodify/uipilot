@@ -1,0 +1,254 @@
+<main id="main" class="wrap trunk">
+
+  <section class="branch root">
+    <h1>Drive your egui or GPUI app<br> by its structure, not its pixels.</h1>
+    <p class="lede">uipilot gives a native Rust GUI app a control channel. An MCP client, a script, or an in-process test reads the app as a tree of named nodes and acts on them by name. It needs no screenshots and no pixel coordinates.</p>
+    <div class="actions">
+      <a class="btn primary" href="{{url:index.md}}">Read the docs</a>
+      <a class="btn" href="{{repo_url}}">Source on GitHub</a>
+    </div>
+
+    <p class="inspect-intro">Here is the task-list demo from the repository, read two ways. Select a node in the snapshot to see where it sits in the window and the command that acts on it.</p>
+    <div class="inspect">
+      <div class="pane">
+        <h2>What a screenshot holds</h2>
+        <p class="cap">Coloured cells. Which of them is a button is left to guesswork.</p>
+        <div class="shot">
+          <img alt="A heavily pixelated screenshot of a small dark task-list window. No text in it is legible." src="{{mosaic}}" width="480" height="340">
+{{inspector_rects}}
+        </div>
+        <p class="nopixels">This node has no rectangle. It is app state published with <code>widgets::expose</code>, so no screenshot contains it.</p>
+      </div>
+      <div class="pane">
+        <h2>What the snapshot holds</h2>
+        <p class="cap">The same frame as nodes with ids, roles, values, and actions. It is drawn here as an outline. The client prints it as JSON.</p>
+        <form aria-label="Snapshot nodes">
+{{inspector_tree}}
+        </form>
+      </div>
+      <div class="pane act">
+        <h2>Act on the selected node</h2>
+{{inspector_details}}
+      </div>
+    </div>
+  </section>
+
+  <section class="branch" aria-labelledby="h-family">
+    <h2 id="h-family">Two toolkits, one protocol</h2>
+    <p>Both integrations speak the same wire protocol, so one command-line client and one MCP server drive an egui app and a GPUI app alike. Until 0.5.0 the crates were named <code>egui_agent</code> and <code>gpui_agent</code>, and earlier versions exist only as git tags under the old name.</p>
+    <div class="family">
+      <ul class="ax">
+        <li><div class="row"><span class="lockup">uipilot</span><span class="ndesc">the family</span></div>
+          <ul>
+            <li><div class="row"><span class="role">crate</span><span class="lockup">uipilot<i>_core</i></span><span class="ndesc">The shared protocol, command queue, transports, and client. Toolkit-neutral.</span></div>
+              <ul>
+                <li><div class="row"><span class="role">crate</span><span class="lockup">uipilot<i>_egui</i></span><span class="ndesc">egui and eframe {{egui_version}}: <code>AgentApp</code>, the <code>Agent&lt;A&gt;</code> wrapper, registered widgets, <code>TestHarness</code>.</span></div>
+                  <ul>
+                    <li><div class="row"><span class="role">crate</span><span class="lockup">uipilot<i>_macros</i></span><span class="ndesc"><code>#[derive(Snapshot)]</code> for app state structs. It serves <code>uipilot_egui</code> only.</span></div></li>
+                  </ul>
+                </li>
+                <li><div class="row"><span class="role">crate</span><span class="lockup">uipilot<i>_gpui</i></span><span class="ndesc">GPUI {{gpui_version}}: a platform decorator, <code>AgentApp</code> and <code>AgentView</code>, a headless test runner.</span></div></li>
+                <li><div class="row"><span class="role">crate</span><span class="lockup">uipilot</span><span class="ndesc">The tools. <code>cargo install uipilot</code> gives both binaries.</span></div>
+                  <ul>
+                    <li><div class="row"><span class="role">binary</span><span class="nid">uipilot</span><span class="ndesc">Command-line client and REPL.</span></div></li>
+                    <li><div class="row"><span class="role">binary</span><span class="nid">uipilot-mcp</span><span class="ndesc">MCP server over stdio.</span></div></li>
+                  </ul>
+                </li>
+              </ul>
+            </li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="branch" aria-labelledby="h-wire">
+    <h2 id="h-wire">Wire it into your app</h2>
+    <p>The channel stays off unless your app turns it on, so the app behaves the same for the people who use it.</p>
+    <div class="cols">
+      <div>
+        <h3><span class="lockup">uipilot<i>_egui</i></span></h3>
+        <p class="sub">Implement <code>AgentApp</code>, then wrap the app. Widgets drawn with the helpers are visible and drivable under stable ids.</p>
+{{#code rust}}
+use uipilot_egui::{
+    widgets, AgentApp, Config, Control, Transport,
+};
+
+// The defaults cover registered widgets.
+impl AgentApp for MyApp {}
+
+// In ui(): a button that an agent can also click.
+if widgets::button(ui, "increment", "+1").clicked() {
+    self.count += 1;
+}
+
+// In main(): off unless MYAPP_AGENT is set.
+let control = Control::spawn(Config {
+    transport: Transport::UnixSocket(
+        "/tmp/myapp.agent.sock".into(),
+    ),
+    enabled: std::env::var("MYAPP_AGENT").is_ok(),
+    ..Default::default()
+});
+eframe::run_native(
+    "MyApp",
+    Default::default(),
+    Box::new(move |cc| {
+        control.bind_context(cc.egui_ctx.clone());
+        let app = MyApp::default();
+        Ok(Box::new(uipilot_egui::wrap(app, control)))
+    }),
+)
+{{/code}}
+        <p><a href="{{url:egui/quickstart.md}}">egui quickstart</a></p>
+      </div>
+      <div>
+        <h3><span class="lockup">uipilot<i>_gpui</i></span></h3>
+        <p class="sub">Build the application through <code>Control</code> and attach inside <code>run</code>. Every element with an id and an accessibility role is in the tree.</p>
+{{#code rust}}
+use uipilot_gpui::{Config, Control, Transport};
+
+// In main(): off unless MYAPP_AGENT is set.
+let control = Control::spawn(Config {
+    enabled: std::env::var_os("MYAPP_AGENT")
+        .is_some(),
+    transport: Transport::UnixSocket(
+        "/tmp/myapp.agent.sock".into(),
+    ),
+    ..Default::default()
+});
+
+// In place of gpui_platform::application():
+control.application().run(move |cx| {
+    control.attach(cx);
+    // Open your windows as usual.
+});
+
+// In a view: give an element a stable name.
+div()
+    .id("save")
+    .role(Role::Button)
+    // What {"id": "save"} matches:
+    .accessibility_id("save")
+    // What {"label": "Save"} matches:
+    .aria_label("Save")
+    .on_click(cx.listener(|this, _, _, cx| {
+        this.save(cx)
+    }))
+{{/code}}
+        <p><a href="{{url:gpui/quickstart.md}}">GPUI quickstart</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="branch" aria-labelledby="h-drive">
+    <h2 id="h-drive">Drive it from anywhere</h2>
+    <p>From a shell, with the <a href="{{url:guide/cli.md}}">command-line client</a>. Every reply is JSON:</p>
+    <div class="exchange">
+{{#code console}}
+$ uipilot --socket /tmp/uipilot_gpui_demo.sock query '{"id":"count"}'
+{{/code}}
+{{#code json reply}}
+{
+  "nodes": [
+    {
+      "id": "count",
+      "role": "label",
+      "label": "Count: 1",
+      "enabled": true,
+      "rect": [
+        126.0,
+        20.0,
+        187.0,
+        46.0
+      ],
+      "node_id": "13704720469428699029"
+    }
+  ]
+}
+{{/code}}
+    </div>
+    <p class="note-under">Output from the GPUI demo in the repository, after one click on its <code>increment</code> button.</p>
+    <p>From an MCP client, such as Claude Code, through <a href="{{url:guide/mcp.md}}"><code>uipilot-mcp</code></a>:</p>
+{{#code console}}
+$ claude mcp add myapp -- uipilot-mcp --socket /tmp/myapp.agent.sock
+{{/code}}
+    <p>The client gets seven tools: <code>snapshot</code>, <code>query</code>, <code>invoke</code>, <code>set_value</code>, <code>wait_for</code>, <code>screenshot</code>, and <code>custom</code>. On Windows, serve <code>Transport::Pipe</code> from the app, which needs the crate's <code>pipe</code> feature, and give both binaries <code>--pipe &lt;NAME&gt;</code> in place of <code>--socket</code>.</p>
+    <p>From your own tests, in process, with no socket and no display server:</p>
+{{#code rust}}
+// With the `test-harness` feature of uipilot_egui:
+let mut h = uipilot_egui::TestHarness::new(MyApp::default(), |app, ui| { /* app ui */ });
+let snap = h.send(uipilot_egui::Command::Snapshot).unwrap();
+{{/code}}
+    <p>That is <a href="{{url:egui/testing.md}}"><code>TestHarness</code> for an egui app</a>. A GPUI app has <a href="{{url:gpui/testing.md}}">its own test runner</a>, which drives a headless application.</p>
+  </section>
+
+  <section class="branch" aria-labelledby="h-tiers">
+    <h2 id="h-tiers">How a command reaches your UI</h2>
+    <p>A command arrives on a transport thread, waits in a queue, and runs on the UI thread, so app state never crosses threads. The app draws another frame before it replies, so the snapshot in a reply shows the UI after the action. An action is offered to three handlers in order, and the first one that accepts it wins. <a href="{{url:guide/how-commands-run.md}}">How a command runs</a> has the details.</p>
+    <ol class="steps">
+      <li><h3>Your app's own dispatch</h3><p><code>AgentApp::dispatch</code>, or <code>AgentView::agent_dispatch</code> on a GPUI view, routes a named action to the same method your button calls.</p></li>
+      <li><h3>The widget or element</h3><p>In egui, the <code>widgets::button</code>, <code>checkbox</code>, <code>text_edit_singleline</code>, and <code>slider</code> helpers act under the id you gave them. In GPUI, the element receives an accessibility action, mouse events, or text.</p></li>
+      <li><h3>The toolkit's fallback</h3><p>In egui, plain widgets are driven through AccessKit action requests, the mechanism a screen reader uses. In GPUI, built-in verbs such as <code>key</code> and <code>type</code> cover the rest.</p></li>
+    </ol>
+  </section>
+
+  <section class="branch" aria-labelledby="h-off">
+    <h2 id="h-off">Off until you turn it on</h2>
+    <ul class="plain">
+      <li>Nothing listens unless <code>Config::enabled</code> is true and you set a transport. Tie <code>enabled</code> to an environment variable, as the examples on this page do.</li>
+      <li>Transports are local only: a Unix socket, a named pipe, a WebSocket on 127.0.0.1, or the app's own standard input and output.</li>
+      <li>You can require an auth token, run in <code>read_only</code> mode so that an agent can look but not act, and keep an audit log of every command.</li>
+      <li>Put the dependency behind a cargo feature of your own to compile it out of release builds.</li>
+    </ul>
+    <p>The <a href="{{url:guide/security.md}}">security model</a> page covers each of these.</p>
+  </section>
+
+  <section class="branch" aria-labelledby="h-agents">
+    <h2 id="h-agents">If you are an agent</h2>
+    <p>This site is written to be read as text. Every documentation page has a Markdown copy beside it, <code>cli.md</code> beside <code>cli.html</code>, and two files at the root index them. To drive an app, read <a href="{{url:guide/cli.md}}">the command-line client</a> or <a href="{{url:guide/mcp.md}}">the MCP server</a> first, then <a href="{{url:reference/commands.md}}">the command reference</a>.</p>
+    <div class="family">
+      <ul class="ax">
+        <li><div class="row"><span class="nid">ui-pilot.dev</span></div>
+          <ul>
+            <li><div class="row"><span class="role">file</span><a class="nid" href="{{base}}llms.txt">llms.txt</a><span class="ndesc">Every page, with a one-line description and a link to its Markdown.</span></div></li>
+            <li><div class="row"><span class="role">file</span><a class="nid" href="{{base}}llms-full.txt">llms-full.txt</a><span class="ndesc">All {{page_count}} pages in one file.</span></div></li>
+            <li><div class="row"><span class="role">file</span><a class="nid" href="{{md_url:index.md}}">docs/index.md</a><span class="ndesc">The documentation index as Markdown. Each page links to the others with relative <code>.md</code> links.</span></div></li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="branch" aria-labelledby="h-start">
+    <h2 id="h-start">Start</h2>
+    <ol class="steps">
+      <li><h3>Add the crate for your toolkit</h3>
+{{#code toml title="Cargo.toml"}}
+[dependencies]
+uipilot_egui = "{{version_minor}}"   # for an egui or eframe app
+uipilot_gpui = "{{version_minor}}"   # for a GPUI app
+{{/code}}
+      </li>
+      <li><h3>Install the tools</h3><p>One install gives you <code>uipilot</code> and <code>uipilot-mcp</code>.</p>
+{{#code console}}
+$ cargo install uipilot
+{{/code}}
+      </li>
+      <li><h3>Run your app with the channel on, and read it</h3>
+{{#code console}}
+$ MYAPP_AGENT=1 cargo run
+$ uipilot --socket /tmp/myapp.agent.sock snapshot
+{{/code}}
+      </li>
+    </ol>
+    <div class="note">
+      <p><strong>Know the limits.</strong> 0.5.0 is the first release on crates.io. The test suites pass on Linux and Windows, and the <code>uipilot_gpui</code> tests, demo, and screenshots also pass on macOS (arm64). Two things are unverified on macOS: the default build-time Metal shader path, and <code>screenshot-capture</code> when Screen Recording permission is denied. GPUI screenshots work on Windows and macOS only. <code>#[derive(Snapshot)]</code> serves <code>uipilot_egui</code> only.</p>
+    </div>
+    <div class="actions">
+      <a class="btn primary" href="{{url:index.md}}">Read the docs</a>
+      <a class="btn" href="{{base}}llms.txt">llms.txt for agents</a>
+    </div>
+  </section>
+
+</main>
