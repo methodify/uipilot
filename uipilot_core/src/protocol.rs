@@ -72,6 +72,27 @@ pub enum Selector {
     /// numbers as f64 (anything above 2^53). Plain JSON numbers are still
     /// accepted on input when they are exact integers.
     Node(#[serde(with = "u64_as_string")] u64),
+    /// The label contains this text, ignoring case (0.6.0+).
+    LabelContains(String),
+    /// The label starts with this text, ignoring case (0.6.0+).
+    LabelStarts(String),
+    /// `target`, searched only among the descendants of the nodes that match
+    /// `scope` (0.6.0+). A scope node itself is never a result.
+    Within {
+        scope: Box<Selector>,
+        target: Box<Selector>,
+    },
+    /// The match of `target` at `index`, counted from zero in document order
+    /// (0.6.0+). It matches nothing when there are fewer matches.
+    Nth { target: Box<Selector>, index: usize },
+}
+
+impl Selector {
+    /// Whether this selector needs the tree around a node (`Within`, `Nth`),
+    /// so that [`crate::snapshot::Node::matches`] can't answer for it.
+    pub fn is_structural(&self) -> bool {
+        matches!(self, Selector::Within { .. } | Selector::Nth { .. })
+    }
 }
 
 /// Serialize u64 as a JSON string; accept strings or exact JSON integers.
@@ -162,6 +183,10 @@ impl std::fmt::Display for Selector {
             } => write!(f, "role={role} name={n}"),
             Selector::Role { role, name: None } => write!(f, "role={role}"),
             Selector::Node(n) => write!(f, "node={n}"),
+            Selector::LabelContains(text) => write!(f, "label_contains={text}"),
+            Selector::LabelStarts(text) => write!(f, "label_starts={text}"),
+            Selector::Within { scope, target } => write!(f, "({target}) within ({scope})"),
+            Selector::Nth { target, index } => write!(f, "match {index} of ({target})"),
         }
     }
 }

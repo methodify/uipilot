@@ -349,6 +349,69 @@ fn windows_report_their_titles() {
     );
 }
 
+fn selectors_match_part_of_a_label_and_inside_a_window() {
+    let sel = |value: Value| -> Selector { serde_json::from_value(value).unwrap() };
+    run(
+        Config::default(),
+        |_cx: &mut App| (),
+        async move |agent, cx| {
+            for _ in 0..2 {
+                cx.open_window(hidden(), |_, cx| cx.new(view::Demo::new))
+                    .await
+                    .expect("window opens");
+            }
+            let snapshot = agent.snapshot().await;
+            let second = snapshot
+                .nodes
+                .iter()
+                .filter(|node| node.role == "window")
+                .nth(1)
+                .and_then(|node| node.id.clone())
+                .unwrap();
+
+            // Part of a label, ignoring case. Both windows hold a count.
+            assert_eq!(
+                agent
+                    .query(sel(json!({"label_starts": "count:"})))
+                    .await
+                    .len(),
+                2
+            );
+            assert_eq!(
+                agent
+                    .query(sel(json!({"label_contains": "CREMENT"})))
+                    .await
+                    .len(),
+                2
+            );
+
+            // `within` a window, with no `target_window` call.
+            let in_second =
+                json!({"within": {"scope": {"id": second}, "target": {"id": "increment"}}});
+            agent.click(sel(in_second)).await.unwrap();
+            // `nth` picks the first window's button.
+            let first = json!({"nth": {"target": {"label": "Increment"}, "index": 0}});
+            agent.click(sel(first.clone())).await.unwrap();
+            agent.click(sel(first)).await.unwrap();
+
+            let snapshot = agent.snapshot().await;
+            let counts: Vec<_> = snapshot
+                .select(&id("count"))
+                .map(|node| node.label.clone().unwrap())
+                .collect();
+            assert_eq!(counts, ["Count: 2", "Count: 1"]);
+
+            agent
+                .wait_for(
+                    Predicate::Exists(sel(json!({"within": {"scope": {"id": second}, "target": {"label_contains": "count: 1"}}}))),
+                    500,
+                )
+                .await
+                .unwrap();
+        },
+    );
+}
+
 #[cfg(unix)]
 fn a_socket_client_drives_the_app() {
     let path = std::env::temp_dir().join(format!("uipilot_gpui_test_{}.sock", std::process::id()));
@@ -397,6 +460,7 @@ uipilot_gpui::test_main! {
     read_only_rejects_actuation,
     several_windows_are_addressed_by_target,
     windows_report_their_titles,
+    selectors_match_part_of_a_label_and_inside_a_window,
     #[cfg(unix)]
     a_socket_client_drives_the_app,
 }

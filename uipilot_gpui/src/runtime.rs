@@ -133,20 +133,27 @@ impl Runtime {
     /// With several windows open, a match in the targeted window (or, with no
     /// target, the active window) wins over matches elsewhere.
     fn resolve(&self, selector: &Selector, cx: &mut App) -> Result<Target, AgentError> {
-        let mut matches: Vec<(Rc<WindowState>, bool, Node)> = Vec::new();
         let target = self.target_window.get();
+        let mut states = Vec::new();
+        let mut windows = Vec::new();
         for (id, state) in self.windows.all() {
             if target.is_some_and(|target| target != id) {
                 continue;
             }
-            let window = self.window_node(id, &state, cx);
-            let mut found = Vec::new();
-            collect_matches(&window.children, selector, &mut found);
-            matches.extend(
-                found
-                    .into_iter()
-                    .map(|node| (state.clone(), window.focused, node)),
-            );
+            windows.push(self.window_node(id, &state, cx));
+            states.push(state);
+        }
+        // One search over every window, so `nth` counts as a snapshot does.
+        // A window node can be a `within` scope. It is not an element, so it
+        // is never the result.
+        let mut matches: Vec<(Rc<WindowState>, bool, Node)> = Vec::new();
+        for node in uipilot_core::find_nodes(&windows, selector) {
+            let owner = windows
+                .iter()
+                .position(|window| !std::ptr::eq(window, node) && contains(window, node));
+            if let Some(owner) = owner {
+                matches.push((states[owner].clone(), windows[owner].focused, node.clone()));
+            }
         }
         if matches.len() > 1 {
             let in_active = matches.iter().filter(|(_, active, _)| *active).count();
@@ -557,18 +564,14 @@ impl Runtime {
     }
 }
 
+/// Whether `node` is `root` or one of its descendants, by identity.
+fn contains(root: &Node, node: &Node) -> bool {
+    std::ptr::eq(root, node) || root.children.iter().any(|child| contains(child, node))
+}
+
 /// The snapshot id of a window node.
 pub(crate) fn window_name(id: WindowId) -> String {
     format!("window:{}", id.as_u64())
-}
-
-fn collect_matches(nodes: &[Node], selector: &Selector, out: &mut Vec<Node>) {
-    for node in nodes {
-        if node.matches(selector) {
-            out.push(node.clone());
-        }
-        collect_matches(&node.children, selector, out);
-    }
 }
 
 fn describe(node: &Node) -> String {

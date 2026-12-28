@@ -134,16 +134,7 @@ pub(crate) fn resolve(
     sel: &crate::Selector,
 ) -> Result<AkId, crate::AgentError> {
     let nodes = accesskit_nodes(ctx);
-    fn walk<'a>(nodes: &'a [Node], sel: &crate::Selector, hits: &mut Vec<&'a Node>) {
-        for n in nodes {
-            if n.matches(sel) {
-                hits.push(n);
-            }
-            walk(&n.children, sel, hits);
-        }
-    }
-    let mut hits = Vec::new();
-    walk(&nodes, sel, &mut hits);
+    let hits = uipilot_core::find_nodes(&nodes, sel);
     match hits.as_slice() {
         [] => Err(crate::AgentError::TargetNotFound(sel.to_string())),
         [one] => one
