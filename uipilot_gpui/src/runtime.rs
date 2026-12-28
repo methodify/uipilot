@@ -386,10 +386,44 @@ impl Runtime {
             )));
         }
         match name {
+            // A click with modifier keys, or one that asks for the mouse, goes
+            // through hit testing as a person's click does.
+            "click" | "press" if input::wants_mouse(args) => {
+                let center = center(node)?;
+                cx.update(|cx| input::pointer(window, "mouse_click", center, args, cx))?;
+            }
             "click" | "press" => request(window, node, accesskit::Action::Click, None, cx).await?,
-            "double_click" | "right_click" | "hover" | "scroll" => {
+            "mouse_click" | "double_click" | "right_click" | "hover" | "scroll" => {
                 let center = center(node)?;
                 cx.update(|cx| input::pointer(window, name, center, args, cx))?;
+            }
+            "drag" => {
+                let to = self.drag_destination(window, args, cx)?;
+                let phases = input::drag_phases(center(node)?, to, input::modifiers(args)?);
+                for events in phases {
+                    cx.update(|cx| input::send(window, events, cx))?;
+                    self.sync().await;
+                }
+            }
+            "drop_files" => {
+                let paths = args
+                    .and_then(|args| args.get("paths"))
+                    .and_then(Value::as_array)
+                    .map(|paths| {
+                        paths
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .map(std::path::PathBuf::from)
+                            .collect::<Vec<_>>()
+                    })
+                    .filter(|paths| !paths.is_empty())
+                    .ok_or_else(|| {
+                        AgentError::BadArgs("`paths` must be a list of file paths".into())
+                    })?;
+                for events in input::file_drop_phases(center(node)?, paths) {
+                    cx.update(|cx| input::send(window, events, cx))?;
+                    self.sync().await;
+                }
             }
             other => {
                 let Some(action) = tree::action_named(other) else {
@@ -408,6 +442,32 @@ impl Runtime {
             }
         }
         Ok(None)
+    }
+
+    /// Where a `drag` ends: the center of the element `to` names, or a point
+    /// `{"x": .., "y": ..}` in the window, in logical pixels.
+    fn drag_destination(
+        &self,
+        window: &WindowState,
+        args: Option<&Value>,
+        cx: &mut AsyncApp,
+    ) -> Result<(f32, f32), AgentError> {
+        let to = args.and_then(|args| args.get("to")).ok_or_else(|| {
+            AgentError::BadArgs("`drag` needs `to`: a selector or a point".into())
+        })?;
+        let coordinate = |key: &str| to.get(key).and_then(Value::as_f64).map(|v| v as f32);
+        if let (Some(x), Some(y)) = (coordinate("x"), coordinate("y")) {
+            return Ok((x, y));
+        }
+        let selector: Selector = serde_json::from_value(to.clone())
+            .map_err(|error| AgentError::BadArgs(format!("`to` is not a selector: {error}")))?;
+        let (state, node) = cx.update(|cx| self.resolve(&selector, cx))?;
+        if state.handle.window_id() != window.handle.window_id() {
+            return Err(AgentError::NotSupported(
+                "a drag can't end in another window".into(),
+            ));
+        }
+        center(&node)
     }
 
     /// `SetValue` on one element.

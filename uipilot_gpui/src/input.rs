@@ -4,13 +4,76 @@ use serde_json::Value;
 use uipilot_core::AgentError;
 
 use crate::g::{
-    App, Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    PlatformInput, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase, point, px,
+    App, ExternalPaths, FileDropEvent, Keystroke, Modifiers, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, PlatformInput, ScrollDelta, ScrollEvent, ScrollSource,
+    TouchPhase, point, px,
 };
 use crate::platform::WindowState;
 
 fn gone() -> AgentError {
     AgentError::Internal("the window is gone".into())
+}
+
+/// Reads the `modifiers` list of a pointer action, such as `["shift", "ctrl"]`.
+///
+/// `secondary` is the platform's command key: `cmd` on macOS, `ctrl` elsewhere.
+pub(crate) fn modifiers(args: Option<&Value>) -> Result<Modifiers, AgentError> {
+    let mut modifiers = Modifiers::default();
+    let Some(list) = args.and_then(|args| args.get("modifiers")) else {
+        return Ok(modifiers);
+    };
+    let bad = || AgentError::BadArgs("`modifiers` must be a list of key names".into());
+    for name in list.as_array().ok_or_else(bad)? {
+        match name.as_str().ok_or_else(bad)?.to_lowercase().as_str() {
+            "shift" => modifiers.shift = true,
+            "ctrl" | "control" => modifiers.control = true,
+            "alt" | "option" => modifiers.alt = true,
+            "cmd" | "command" | "platform" | "super" | "win" => modifiers.platform = true,
+            "fn" | "function" => modifiers.function = true,
+            "secondary" => {
+                if cfg!(target_os = "macos") {
+                    modifiers.platform = true
+                } else {
+                    modifiers.control = true
+                }
+            }
+            other => {
+                return Err(AgentError::BadArgs(format!(
+                    "unknown modifier {other:?}; use shift, ctrl, alt, cmd, fn, or secondary"
+                )));
+            }
+        }
+    }
+    Ok(modifiers)
+}
+
+/// Whether a `click` must go through the mouse: the caller asked for it, or
+/// named modifier keys, which an accessibility action can't carry.
+pub(crate) fn wants_mouse(args: Option<&Value>) -> bool {
+    args.is_some_and(|args| {
+        args.get("mouse").and_then(Value::as_bool).unwrap_or(false)
+            || args
+                .get("modifiers")
+                .and_then(Value::as_array)
+                .is_some_and(|list| !list.is_empty())
+    })
+}
+
+/// Sends events to the window through GPUI's own dispatch, so hit testing,
+/// hover, and occlusion apply as they do for a person's mouse.
+pub(crate) fn send(
+    window: &WindowState,
+    events: Vec<PlatformInput>,
+    cx: &mut App,
+) -> Result<(), AgentError> {
+    window
+        .handle
+        .update(cx, |_, window, cx| {
+            for event in events {
+                window.dispatch_event(event, cx);
+            }
+        })
+        .map_err(|_| gone())
 }
 
 /// A pointer action at a point in the window, in logical pixels.
@@ -22,7 +85,7 @@ pub(crate) fn pointer(
     cx: &mut App,
 ) -> Result<(), AgentError> {
     let position = point(px(x), px(y));
-    let modifiers = Modifiers::default();
+    let modifiers = modifiers(args)?;
     let number = |key: &str| {
         args.and_then(|args| args.get(key))
             .and_then(Value::as_f64)
@@ -50,6 +113,7 @@ pub(crate) fn pointer(
     };
     match name {
         "hover" => {}
+        "mouse_click" => click(MouseButton::Left, 1),
         "double_click" => {
             click(MouseButton::Left, 1);
             click(MouseButton::Left, 2);
@@ -64,14 +128,66 @@ pub(crate) fn pointer(
         })),
         other => return Err(AgentError::UnknownAction(other.to_owned())),
     }
-    window
-        .handle
-        .update(cx, |_, window, cx| {
-            for event in events {
-                window.dispatch_event(event, cx);
-            }
+    send(window, events, cx)
+}
+
+/// The three phases of a drag with the left button: press at `from`, move to
+/// `to` in steps, release at `to`. The caller draws a frame between phases,
+/// so the app's drag state and drop targets are current at each one.
+pub(crate) fn drag_phases(
+    from: (f32, f32),
+    to: (f32, f32),
+    modifiers: Modifiers,
+) -> [Vec<PlatformInput>; 3] {
+    const STEPS: usize = 8;
+    let at = |(x, y): (f32, f32)| point(px(x), px(y));
+    let press = vec![
+        PlatformInput::MouseMove(MouseMoveEvent {
+            position: at(from),
+            pressed_button: None,
+            modifiers,
+        }),
+        PlatformInput::MouseDown(MouseDownEvent {
+            button: MouseButton::Left,
+            position: at(from),
+            modifiers,
+            click_count: 1,
+            first_mouse: false,
+        }),
+    ];
+    let moves = (1..=STEPS)
+        .map(|step| {
+            let t = step as f32 / STEPS as f32;
+            PlatformInput::MouseMove(MouseMoveEvent {
+                position: at((from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t)),
+                pressed_button: Some(MouseButton::Left),
+                modifiers,
+            })
         })
-        .map_err(|_| gone())
+        .collect();
+    let release = vec![PlatformInput::MouseUp(MouseUpEvent {
+        button: MouseButton::Left,
+        position: at(to),
+        modifiers,
+        click_count: 1,
+    })];
+    [press, moves, release]
+}
+
+/// The two phases of dropping files from outside the window at a point: the
+/// files enter, then the drop.
+pub(crate) fn file_drop_phases(
+    (x, y): (f32, f32),
+    paths: Vec<std::path::PathBuf>,
+) -> [Vec<PlatformInput>; 2] {
+    let position = point(px(x), px(y));
+    [
+        vec![PlatformInput::FileDrop(FileDropEvent::Entered {
+            position,
+            paths: ExternalPaths(paths.into_iter().collect()),
+        })],
+        vec![PlatformInput::FileDrop(FileDropEvent::Submit { position })],
+    ]
 }
 
 /// Presses a space-separated sequence of keystrokes, such as `ctrl-s` or `g g`.

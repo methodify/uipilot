@@ -3,6 +3,9 @@
 #[path = "../examples/demo/view.rs"]
 mod view;
 
+#[path = "support/pointer_view.rs"]
+mod pointer_view;
+
 use serde_json::{Value, json};
 use uipilot_gpui::gpui::{App, AppContext as _, WindowOptions};
 use uipilot_gpui::test::{Driver, run};
@@ -412,6 +415,103 @@ fn selectors_match_part_of_a_label_and_inside_a_window() {
     );
 }
 
+/// Runs `body` against the pointer view.
+fn pointer(body: impl AsyncFnOnce(Driver) + 'static) {
+    run(
+        Config::default(),
+        |_cx: &mut App| (),
+        async move |agent, cx| {
+            cx.open_window(hidden(), |_, cx| cx.new(pointer_view::Pointer::new))
+                .await
+                .expect("window opens");
+            body(agent).await;
+        },
+    );
+}
+
+fn clicks_carry_modifier_keys() {
+    pointer(async |agent| {
+        agent.click(id("pick")).await.unwrap();
+        assert_eq!(
+            label(&agent, "picked").await.as_deref(),
+            Some("Picked: plain")
+        );
+
+        let args = json!({ "modifiers": ["shift", "ctrl"] });
+        agent
+            .invoke(Some(id("pick")), "click", Some(args))
+            .await
+            .unwrap();
+        assert_eq!(
+            label(&agent, "picked").await.as_deref(),
+            Some("Picked: ctrl+shift")
+        );
+
+        let bad = agent
+            .invoke(
+                Some(id("pick")),
+                "click",
+                Some(json!({ "modifiers": ["hyper"] })),
+            )
+            .await;
+        assert!(matches!(bad, Err(AgentError::BadArgs(_))));
+    });
+}
+
+fn a_mouse_click_respects_what_covers_the_element() {
+    pointer(async |agent| {
+        // A mouse click lands on the cover, as a person's would.
+        agent
+            .invoke(Some(id("covered")), "mouse_click", None)
+            .await
+            .unwrap();
+        assert_eq!(
+            label(&agent, "covered_clicks").await.as_deref(),
+            Some("Covered clicks: 0")
+        );
+        // An uncovered element takes it.
+        agent
+            .invoke(Some(id("pick")), "mouse_click", None)
+            .await
+            .unwrap();
+        assert_eq!(
+            label(&agent, "picked").await.as_deref(),
+            Some("Picked: plain")
+        );
+    });
+}
+
+fn drag_moves_an_element_onto_a_drop_target() {
+    pointer(async |agent| {
+        let args = json!({ "to": { "id": "bin" } });
+        agent
+            .invoke(Some(id("chip")), "drag", Some(args))
+            .await
+            .unwrap();
+        assert_eq!(
+            label(&agent, "binned").await.as_deref(),
+            Some("Binned: true")
+        );
+
+        let missing = agent.invoke(Some(id("chip")), "drag", None).await;
+        assert!(matches!(missing, Err(AgentError::BadArgs(_))));
+    });
+}
+
+fn files_drop_onto_an_element() {
+    pointer(async |agent| {
+        let args = json!({ "paths": ["/tmp/a.sql", "/tmp/b.sql"] });
+        agent
+            .invoke(Some(id("files")), "drop_files", Some(args))
+            .await
+            .unwrap();
+        assert_eq!(
+            label(&agent, "dropped").await.as_deref(),
+            Some("Dropped: /tmp/a.sql, /tmp/b.sql")
+        );
+    });
+}
+
 #[cfg(unix)]
 fn a_socket_client_drives_the_app() {
     let path = std::env::temp_dir().join(format!("uipilot_gpui_test_{}.sock", std::process::id()));
@@ -461,6 +561,10 @@ uipilot_gpui::test_main! {
     several_windows_are_addressed_by_target,
     windows_report_their_titles,
     selectors_match_part_of_a_label_and_inside_a_window,
+    clicks_carry_modifier_keys,
+    a_mouse_click_respects_what_covers_the_element,
+    drag_moves_an_element_onto_a_drop_target,
+    files_drop_onto_an_element,
     #[cfg(unix)]
     a_socket_client_drives_the_app,
 }
