@@ -513,6 +513,27 @@ impl Runtime {
                 Ok(Some(Value::Array(list)))
             }
             "target_window" => {
+                if let Some(title) = args
+                    .and_then(|args| args.get("title"))
+                    .and_then(Value::as_str)
+                {
+                    let nodes = cx.update(|cx| self.window_nodes(cx));
+                    let mut titled = self
+                        .windows
+                        .all()
+                        .into_iter()
+                        .zip(&nodes)
+                        .filter(|(_, node)| node.label.as_deref() == Some(title))
+                        .map(|((id, _), _)| id);
+                    let found = titled
+                        .next()
+                        .ok_or_else(|| AgentError::TargetNotFound(format!("title={title}")))?;
+                    if titled.next().is_some() {
+                        return Err(AgentError::AmbiguousSelector(format!("title={title}")));
+                    }
+                    self.target_window.set(Some(found));
+                    return Ok(None);
+                }
                 let wanted = args
                     .and_then(|args| args.get("id").or(Some(args)))
                     .and_then(Value::as_str)

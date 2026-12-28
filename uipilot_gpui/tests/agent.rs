@@ -3,7 +3,7 @@
 #[path = "../examples/demo/view.rs"]
 mod view;
 
-use serde_json::json;
+use serde_json::{Value, json};
 use uipilot_gpui::gpui::{App, AppContext as _, WindowOptions};
 use uipilot_gpui::test::{Driver, run};
 use uipilot_gpui::{AgentError, Command, Config, Predicate, ResponseBody, Selector};
@@ -291,6 +291,64 @@ fn several_windows_are_addressed_by_target() {
     );
 }
 
+fn windows_report_their_titles() {
+    use uipilot_gpui::gpui::TitlebarOptions;
+    run(
+        Config::default(),
+        |_cx: &mut App| (),
+        async |agent, cx| {
+            let mut handles = Vec::new();
+            for title in ["Editor", "Results"] {
+                let options = WindowOptions {
+                    titlebar: Some(TitlebarOptions {
+                        title: Some(title.into()),
+                        ..Default::default()
+                    }),
+                    ..hidden()
+                };
+                handles.push(
+                    cx.open_window(options, |_, cx| cx.new(view::Demo::new))
+                        .await
+                        .expect("window opens"),
+                );
+            }
+            let titles = async |agent: &Driver| -> Vec<Value> {
+                let listed = agent.invoke(None, "windows", None).await.unwrap().unwrap();
+                listed
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|window| window["title"].clone())
+                    .collect()
+            };
+            assert_eq!(titles(&agent).await, [json!("Editor"), json!("Results")]);
+
+            // A window can be targeted by its title.
+            agent
+                .invoke(None, "target_window", Some(json!({ "title": "Results" })))
+                .await
+                .unwrap();
+            agent.click(id("increment")).await.unwrap();
+            let snapshot = agent.snapshot().await;
+            let counts: Vec<_> = snapshot
+                .select(&id("count"))
+                .map(|node| node.label.clone().unwrap())
+                .collect();
+            assert_eq!(counts, ["Count: 0", "Count: 1"]);
+            let missing = agent
+                .invoke(None, "target_window", Some(json!({ "title": "Nope" })))
+                .await;
+            assert!(matches!(missing, Err(AgentError::TargetNotFound(_))));
+
+            // A later `set_title` shows up too.
+            handles[0]
+                .update(cx, |_, window, _| window.set_window_title("Editor 2"))
+                .unwrap();
+            assert_eq!(titles(&agent).await, [json!("Editor 2"), json!("Results")]);
+        },
+    );
+}
+
 #[cfg(unix)]
 fn a_socket_client_drives_the_app() {
     let path = std::env::temp_dir().join(format!("uipilot_gpui_test_{}.sock", std::process::id()));
@@ -338,6 +396,7 @@ uipilot_gpui::test_main! {
     errors_are_structured,
     read_only_rejects_actuation,
     several_windows_are_addressed_by_target,
+    windows_report_their_titles,
     #[cfg(unix)]
     a_socket_client_drives_the_app,
 }

@@ -367,7 +367,7 @@ impl PlatformWindow for AgentWindow {
         self.inner.background_appearance()
     }
     fn set_title(&mut self, title: &str) {
-        self.inner.set_title(title)
+        self.agent_set_title(title)
     }
     fn set_background_appearance(&self, background_appearance: WindowBackgroundAppearance) {
         self.inner.set_background_appearance(background_appearance)
@@ -464,7 +464,7 @@ impl PlatformWindow for AgentWindow {
         self.inner.is_subpixel_rendering_supported()
     }
     fn get_title(&self) -> String {
-        self.inner.get_title()
+        self.agent_get_title()
     }
     fn tabbed_windows(&self) -> Option<Vec<SystemWindowTab>> {
         self.inner.tabbed_windows()
