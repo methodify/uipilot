@@ -509,6 +509,12 @@ fn files_drop_onto_an_element() {
             label(&agent, "dropped").await.as_deref(),
             Some("Dropped: /tmp/a.sql, /tmp/b.sql")
         );
+        // One bad entry fails the whole drop.
+        let bad = json!({ "paths": ["/tmp/a.sql", 5] });
+        let bad = agent
+            .invoke(Some(id("files")), "drop_files", Some(bad))
+            .await;
+        assert!(matches!(bad, Err(AgentError::BadArgs(_))));
     });
 }
 

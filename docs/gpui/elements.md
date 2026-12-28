@@ -236,6 +236,12 @@ $ uipilot --socket /tmp/myapp.sock invoke drag --target '{"id":"tab_2"}' --args 
 $ uipilot --socket /tmp/myapp.sock invoke drop_files --target '{"id":"editor"}' --args '{"paths":["/tmp/query.sql"]}'
 ```
 
+On macOS, a person's ctrl-click is a right click: the system turns it into a right-button press
+before the app sees it. The agent's events enter after that step, so a `click` with
+`"modifiers": ["ctrl"]` reaches the element as a left click with ctrl held, which no person's
+click on a Mac does. On macOS, use `right_click` for a context menu, and `secondary` for the
+click that adds to a selection.
+
 `mouse_click`, `drag`, `drop_files`, and `modifiers` are new in 0.6.0. `drag` and `drop_files`
 draw a frame between their steps, so drop highlights and drop targets are current when the
 release arrives.

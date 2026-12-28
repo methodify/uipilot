@@ -47,9 +47,9 @@ pub struct WindowState {
     pub tree_generation: Cell<u64>,
     /// The window's scale factor when the last tree arrived. Node bounds are in device pixels.
     pub scale_factor: Cell<f32>,
-    /// When set, the next `take_input_handler` call hands the handler to the agent.
-    /// The title the app last gave the window. See [`WindowState::title`].
+    /// The title the app last gave the window: GPUI doesn't report it on Windows.
     title: RefCell<Option<String>>,
+    /// When set, the next `take_input_handler` call hands the handler to the agent.
     steal_input: Cell<bool>,
     stolen_input: RefCell<Option<PlatformInputHandler>>,
     action: RefCell<Option<ActionCallback>>,

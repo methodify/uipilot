@@ -409,12 +409,11 @@ impl Runtime {
                 let paths = args
                     .and_then(|args| args.get("paths"))
                     .and_then(Value::as_array)
-                    .map(|paths| {
+                    .and_then(|paths| {
                         paths
                             .iter()
-                            .filter_map(Value::as_str)
-                            .map(std::path::PathBuf::from)
-                            .collect::<Vec<_>>()
+                            .map(|path| path.as_str().map(std::path::PathBuf::from))
+                            .collect::<Option<Vec<_>>>()
                     })
                     .filter(|paths| !paths.is_empty())
                     .ok_or_else(|| {
