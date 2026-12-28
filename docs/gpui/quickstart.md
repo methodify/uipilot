@@ -33,7 +33,7 @@ In your app's `Cargo.toml`:
 
 ```toml
 [dependencies]
-uipilot_gpui = { version = "0.5", features = ["pipe"] }
+uipilot_gpui = { version = "0.6", features = ["pipe"] }
 ```
 
 The `pipe` feature adds a transport that works on every platform: a named pipe on Windows and a

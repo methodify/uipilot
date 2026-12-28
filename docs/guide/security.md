@@ -64,7 +64,7 @@ dependency optional behind a cargo feature of your own:
 agent = ["dep:uipilot_egui"]
 
 [dependencies]
-uipilot_egui = { version = "0.5", optional = true }
+uipilot_egui = { version = "0.6", optional = true }
 ```
 
 Then gate every use of the crate on that feature:

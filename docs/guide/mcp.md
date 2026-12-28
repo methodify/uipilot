@@ -158,6 +158,25 @@ A selector is one of:
 {"node": "14529614299240834936"}
 ```
 
+Since 0.6.0, four more forms match part of a label, search below a node, or take one of several
+matches:
+
+```json
+{"label_contains": "cannot cast"}
+```
+
+```json
+{"label_starts": "database: "}
+```
+
+```json
+{"within": {"scope": {"id": "results"}, "target": {"label": "Save"}}}
+```
+
+```json
+{"nth": {"target": {"label": "Save"}, "index": 0}}
+```
+
 ### `snapshot`
 
 Returns the full structured view of the app. No arguments.

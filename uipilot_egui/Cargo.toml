@@ -32,7 +32,7 @@ screenshot = ["dep:image", "dep:base64"]
 test-harness = ["dep:egui_kittest", "egui/default_fonts"]
 
 [dependencies]
-uipilot_core = { version = "0.5.0", path = "../uipilot_core", default-features = false }
+uipilot_core = { version = "0.6.0", path = "../uipilot_core", default-features = false }
 egui.workspace = true
 eframe = { workspace = true, optional = true }
 accesskit = { workspace = true, optional = true }
@@ -48,7 +48,7 @@ base64 = { version = "0.22", optional = true }
 # Self-dependency turning on the features our tests exercise, so a plain
 # `cargo test --workspace` runs the full suite.
 uipilot_egui = { path = ".", features = ["test-harness", "stdio", "ws", "pipe", "accesskit-introspection", "screenshot", "glow"] }
-uipilot_macros = { version = "0.5.0", path = "../uipilot_macros" }
+uipilot_macros = { version = "0.6.0", path = "../uipilot_macros" }
 egui_kittest.workspace = true
 serde.workspace = true
 serde_json.workspace = true

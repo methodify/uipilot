@@ -3,7 +3,10 @@
 #[path = "../examples/demo/view.rs"]
 mod view;
 
-use serde_json::json;
+#[path = "support/pointer_view.rs"]
+mod pointer_view;
+
+use serde_json::{Value, json};
 use uipilot_gpui::gpui::{App, AppContext as _, WindowOptions};
 use uipilot_gpui::test::{Driver, run};
 use uipilot_gpui::{AgentError, Command, Config, Predicate, ResponseBody, Selector};
@@ -291,6 +294,230 @@ fn several_windows_are_addressed_by_target() {
     );
 }
 
+fn windows_report_their_titles() {
+    use uipilot_gpui::gpui::TitlebarOptions;
+    run(
+        Config::default(),
+        |_cx: &mut App| (),
+        async |agent, cx| {
+            let mut handles = Vec::new();
+            for title in ["Editor", "Results"] {
+                let options = WindowOptions {
+                    titlebar: Some(TitlebarOptions {
+                        title: Some(title.into()),
+                        ..Default::default()
+                    }),
+                    ..hidden()
+                };
+                handles.push(
+                    cx.open_window(options, |_, cx| cx.new(view::Demo::new))
+                        .await
+                        .expect("window opens"),
+                );
+            }
+            let titles = async |agent: &Driver| -> Vec<Value> {
+                let listed = agent.invoke(None, "windows", None).await.unwrap().unwrap();
+                listed
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|window| window["title"].clone())
+                    .collect()
+            };
+            assert_eq!(titles(&agent).await, [json!("Editor"), json!("Results")]);
+
+            // A window can be targeted by its title.
+            agent
+                .invoke(None, "target_window", Some(json!({ "title": "Results" })))
+                .await
+                .unwrap();
+            agent.click(id("increment")).await.unwrap();
+            let snapshot = agent.snapshot().await;
+            let counts: Vec<_> = snapshot
+                .select(&id("count"))
+                .map(|node| node.label.clone().unwrap())
+                .collect();
+            assert_eq!(counts, ["Count: 0", "Count: 1"]);
+            let missing = agent
+                .invoke(None, "target_window", Some(json!({ "title": "Nope" })))
+                .await;
+            assert!(matches!(missing, Err(AgentError::TargetNotFound(_))));
+
+            // A later `set_title` shows up too.
+            handles[0]
+                .update(cx, |_, window, _| window.set_window_title("Editor 2"))
+                .unwrap();
+            assert_eq!(titles(&agent).await, [json!("Editor 2"), json!("Results")]);
+        },
+    );
+}
+
+fn selectors_match_part_of_a_label_and_inside_a_window() {
+    let sel = |value: Value| -> Selector { serde_json::from_value(value).unwrap() };
+    run(
+        Config::default(),
+        |_cx: &mut App| (),
+        async move |agent, cx| {
+            for _ in 0..2 {
+                cx.open_window(hidden(), |_, cx| cx.new(view::Demo::new))
+                    .await
+                    .expect("window opens");
+            }
+            let snapshot = agent.snapshot().await;
+            let second = snapshot
+                .nodes
+                .iter()
+                .filter(|node| node.role == "window")
+                .nth(1)
+                .and_then(|node| node.id.clone())
+                .unwrap();
+
+            // Part of a label, ignoring case. Both windows hold a count.
+            assert_eq!(
+                agent
+                    .query(sel(json!({"label_starts": "count:"})))
+                    .await
+                    .len(),
+                2
+            );
+            assert_eq!(
+                agent
+                    .query(sel(json!({"label_contains": "CREMENT"})))
+                    .await
+                    .len(),
+                2
+            );
+
+            // `within` a window, with no `target_window` call.
+            let in_second =
+                json!({"within": {"scope": {"id": second}, "target": {"id": "increment"}}});
+            agent.click(sel(in_second)).await.unwrap();
+            // `nth` picks the first window's button.
+            let first = json!({"nth": {"target": {"label": "Increment"}, "index": 0}});
+            agent.click(sel(first.clone())).await.unwrap();
+            agent.click(sel(first)).await.unwrap();
+
+            let snapshot = agent.snapshot().await;
+            let counts: Vec<_> = snapshot
+                .select(&id("count"))
+                .map(|node| node.label.clone().unwrap())
+                .collect();
+            assert_eq!(counts, ["Count: 2", "Count: 1"]);
+
+            agent
+                .wait_for(
+                    Predicate::Exists(sel(json!({"within": {"scope": {"id": second}, "target": {"label_contains": "count: 1"}}}))),
+                    500,
+                )
+                .await
+                .unwrap();
+        },
+    );
+}
+
+/// Runs `body` against the pointer view.
+fn pointer(body: impl AsyncFnOnce(Driver) + 'static) {
+    run(
+        Config::default(),
+        |_cx: &mut App| (),
+        async move |agent, cx| {
+            cx.open_window(hidden(), |_, cx| cx.new(pointer_view::Pointer::new))
+                .await
+                .expect("window opens");
+            body(agent).await;
+        },
+    );
+}
+
+fn clicks_carry_modifier_keys() {
+    pointer(async |agent| {
+        agent.click(id("pick")).await.unwrap();
+        assert_eq!(
+            label(&agent, "picked").await.as_deref(),
+            Some("Picked: plain")
+        );
+
+        let args = json!({ "modifiers": ["shift", "ctrl"] });
+        agent
+            .invoke(Some(id("pick")), "click", Some(args))
+            .await
+            .unwrap();
+        assert_eq!(
+            label(&agent, "picked").await.as_deref(),
+            Some("Picked: ctrl+shift")
+        );
+
+        let bad = agent
+            .invoke(
+                Some(id("pick")),
+                "click",
+                Some(json!({ "modifiers": ["hyper"] })),
+            )
+            .await;
+        assert!(matches!(bad, Err(AgentError::BadArgs(_))));
+    });
+}
+
+fn a_mouse_click_respects_what_covers_the_element() {
+    pointer(async |agent| {
+        // A mouse click lands on the cover, as a person's would.
+        agent
+            .invoke(Some(id("covered")), "mouse_click", None)
+            .await
+            .unwrap();
+        assert_eq!(
+            label(&agent, "covered_clicks").await.as_deref(),
+            Some("Covered clicks: 0")
+        );
+        // An uncovered element takes it.
+        agent
+            .invoke(Some(id("pick")), "mouse_click", None)
+            .await
+            .unwrap();
+        assert_eq!(
+            label(&agent, "picked").await.as_deref(),
+            Some("Picked: plain")
+        );
+    });
+}
+
+fn drag_moves_an_element_onto_a_drop_target() {
+    pointer(async |agent| {
+        let args = json!({ "to": { "id": "bin" } });
+        agent
+            .invoke(Some(id("chip")), "drag", Some(args))
+            .await
+            .unwrap();
+        assert_eq!(
+            label(&agent, "binned").await.as_deref(),
+            Some("Binned: true")
+        );
+
+        let missing = agent.invoke(Some(id("chip")), "drag", None).await;
+        assert!(matches!(missing, Err(AgentError::BadArgs(_))));
+    });
+}
+
+fn files_drop_onto_an_element() {
+    pointer(async |agent| {
+        let args = json!({ "paths": ["/tmp/a.sql", "/tmp/b.sql"] });
+        agent
+            .invoke(Some(id("files")), "drop_files", Some(args))
+            .await
+            .unwrap();
+        assert_eq!(
+            label(&agent, "dropped").await.as_deref(),
+            Some("Dropped: /tmp/a.sql, /tmp/b.sql")
+        );
+        // One bad entry fails the whole drop.
+        let bad = json!({ "paths": ["/tmp/a.sql", 5] });
+        let bad = agent
+            .invoke(Some(id("files")), "drop_files", Some(bad))
+            .await;
+        assert!(matches!(bad, Err(AgentError::BadArgs(_))));
+    });
+}
+
 #[cfg(unix)]
 fn a_socket_client_drives_the_app() {
     let path = std::env::temp_dir().join(format!("uipilot_gpui_test_{}.sock", std::process::id()));
@@ -338,6 +565,12 @@ uipilot_gpui::test_main! {
     errors_are_structured,
     read_only_rejects_actuation,
     several_windows_are_addressed_by_target,
+    windows_report_their_titles,
+    selectors_match_part_of_a_label_and_inside_a_window,
+    clicks_carry_modifier_keys,
+    a_mouse_click_respects_what_covers_the_element,
+    drag_moves_an_element_onto_a_drop_target,
+    files_drop_onto_an_element,
     #[cfg(unix)]
     a_socket_client_drives_the_app,
 }

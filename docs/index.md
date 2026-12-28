@@ -30,10 +30,10 @@ Version 0.5.0 is the first release on crates.io.
 
 | Crate | What it is | How to get it |
 |---|---|---|
-| `uipilot_egui` | The integration for egui and eframe apps. Built against egui, eframe, and egui_kittest 0.37, and accesskit 0.25. | `uipilot_egui = "0.5"` |
-| `uipilot_gpui` | The integration for GPUI apps, on the same wire protocol. Built against `gpui` 0.3, or `gpui-fast` 0.1.23 or later. | `uipilot_gpui = "0.5"` |
-| `uipilot_core` | The toolkit-neutral core: protocol, command queue, transports, and a Rust client. Both toolkit crates re-export it. | `uipilot_core = "0.5"` |
-| `uipilot_macros` | `#[derive(Snapshot)]` for app state. Serves `uipilot_egui` only. | `uipilot_macros = "0.5"` |
+| `uipilot_egui` | The integration for egui and eframe apps. Built against egui, eframe, and egui_kittest 0.37, and accesskit 0.25. | `uipilot_egui = "0.6"` |
+| `uipilot_gpui` | The integration for GPUI apps, on the same wire protocol. Built against `gpui` 0.3, or `gpui-fast` 0.1.23 or later. | `uipilot_gpui = "0.6"` |
+| `uipilot_core` | The toolkit-neutral core: protocol, command queue, transports, and a Rust client. Both toolkit crates re-export it. | `uipilot_core = "0.6"` |
+| `uipilot_macros` | `#[derive(Snapshot)]` for app state. Serves `uipilot_egui` only. | `uipilot_macros = "0.6"` |
 | `uipilot` | The tools: the `uipilot` command-line client and the `uipilot-mcp` MCP server. | `cargo install uipilot` |
 
 An app depends on one toolkit crate. The tools are installed once and work with any app.
@@ -75,7 +75,7 @@ An app depends on one toolkit crate. The tools are installed once and work with 
 | Page | What it covers |
 |---|---|
 | [Commands, responses, and errors](reference/commands.md) | The JSON of all seven commands, every response body, and all eleven error kinds. |
-| [Selectors and predicates](reference/selectors-and-predicates.md) | The four selectors, the ten predicates, and their matching rules. |
+| [Selectors and predicates](reference/selectors-and-predicates.md) | The eight selectors, the ten predicates, and their matching rules. |
 | [Snapshot format](reference/snapshot.md) | Node fields, roles, `attrs`, event nodes, and building nodes in Rust. |
 | [Configuration and transports](reference/configuration.md) | Every `Config` field, framing, the auth handshake, and the Rust client. |
 

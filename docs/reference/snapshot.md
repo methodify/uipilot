@@ -423,7 +423,7 @@ Builder methods, each of which returns the node:
 | `.select(&selector)` | Iterates over the nodes a selector matches. |
 | `.select_unique(&selector)` | Returns the one matching node, or `AgentError::TargetNotFound` or `AgentError::AmbiguousSelector`. |
 
-An example that needs only `uipilot_core = "0.5"` and `serde_json = "1"` as dependencies:
+An example that needs only `uipilot_core = "0.6"` and `serde_json = "1"` as dependencies:
 
 ```rust
 use uipilot_core::{roles, Node, Selector, Snapshot};

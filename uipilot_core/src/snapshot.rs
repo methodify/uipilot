@@ -179,6 +179,54 @@ impl Node {
                     })
             }
             Selector::Node(n) => self.node_id == Some(*n),
+            Selector::LabelContains(text) => self
+                .label
+                .as_deref()
+                .is_some_and(|label| label.to_lowercase().contains(&text.to_lowercase())),
+            Selector::LabelStarts(text) => self
+                .label
+                .as_deref()
+                .is_some_and(|label| label.to_lowercase().starts_with(&text.to_lowercase())),
+            // These depend on where the node sits in the tree. Use `find`.
+            Selector::Within { .. } | Selector::Nth { .. } => false,
+        }
+    }
+}
+
+/// Every node under `roots` that `sel` names, in document order (a node comes
+/// before its children). This is the one place selectors are resolved, so
+/// `query`, actions, and predicates agree on what a selector means.
+pub fn find<'a>(roots: &'a [Node], sel: &Selector) -> Vec<&'a Node> {
+    fn walk<'a>(nodes: &'a [Node], sel: &Selector, out: &mut Vec<&'a Node>) {
+        for node in nodes {
+            if node.matches(sel) {
+                out.push(node);
+            }
+            walk(&node.children, sel, out);
+        }
+    }
+    match sel {
+        Selector::Within { scope, target } => {
+            let mut out: Vec<&'a Node> = Vec::new();
+            for scope_node in find(roots, scope) {
+                for node in find(&scope_node.children, target) {
+                    // Nested scopes reach the same node twice.
+                    if !out.iter().any(|seen| std::ptr::eq(*seen, node)) {
+                        out.push(node);
+                    }
+                }
+            }
+            out
+        }
+        Selector::Nth { target, index } => find(roots, target)
+            .into_iter()
+            .nth(*index)
+            .into_iter()
+            .collect(),
+        _ => {
+            let mut out = Vec::new();
+            walk(roots, sel, &mut out);
+            out
         }
     }
 }
@@ -227,21 +275,16 @@ impl Snapshot {
 
     /// All nodes matching a selector, depth-first.
     pub fn select<'a>(&'a self, sel: &'a Selector) -> impl Iterator<Item = &'a Node> + 'a {
-        self.iter().filter(move |n| n.matches(sel))
+        find(&self.nodes, sel).into_iter()
     }
 
     /// The unique node matching `sel`, or a structured error.
     pub fn select_unique(&self, sel: &Selector) -> Result<&Node, crate::AgentError> {
-        let mut found: Option<&Node> = None;
-        for n in self.iter() {
-            if n.matches(sel) {
-                if found.is_some() {
-                    return Err(crate::AgentError::AmbiguousSelector(sel.to_string()));
-                }
-                found = Some(n);
-            }
+        match find(&self.nodes, sel).as_slice() {
+            [] => Err(crate::AgentError::TargetNotFound(sel.to_string())),
+            [one] => Ok(one),
+            _ => Err(crate::AgentError::AmbiguousSelector(sel.to_string())),
         }
-        found.ok_or_else(|| crate::AgentError::TargetNotFound(sel.to_string()))
     }
 }
 
@@ -256,5 +299,108 @@ pub trait ToSnapshot {
             nodes: self.to_snapshot_nodes(),
             data: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn labelled(role: &str, label: &str) -> Node {
+        let mut node = Node::new(role);
+        node.label = Some(label.to_owned());
+        node
+    }
+
+    /// Two panels that each hold a `Save` button, and a status line.
+    fn tree() -> Vec<Node> {
+        vec![
+            Node::new("group").with_id("editor").with_children(vec![
+                labelled("button", "Save"),
+                labelled("button", "Close"),
+            ]),
+            Node::new("group").with_id("results").with_children(vec![
+                labelled("button", "Save"),
+                Node::new("group")
+                    .with_id("footer")
+                    .with_children(vec![labelled("label", "Database: sales")]),
+            ]),
+        ]
+    }
+
+    fn sel(value: serde_json::Value) -> Selector {
+        serde_json::from_value(value).expect("a selector")
+    }
+
+    fn labels(nodes: &[Node], selector: serde_json::Value) -> Vec<String> {
+        find(nodes, &sel(selector))
+            .into_iter()
+            .map(|node| node.label.clone().unwrap_or_default())
+            .collect()
+    }
+
+    #[test]
+    fn partial_labels_ignore_case() {
+        let nodes = tree();
+        assert_eq!(
+            labels(&nodes, json!({"label_contains": "SALES"})),
+            ["Database: sales"]
+        );
+        assert_eq!(
+            labels(&nodes, json!({"label_starts": "database: "})),
+            ["Database: sales"]
+        );
+        assert!(labels(&nodes, json!({"label_starts": "sales"})).is_empty());
+        // Exact matching is unchanged.
+        assert!(labels(&nodes, json!({"label": "database: sales"})).is_empty());
+    }
+
+    #[test]
+    fn within_searches_below_the_scope() {
+        let nodes = tree();
+        let scoped = json!({"within": {"scope": {"id": "results"}, "target": {"label": "Save"}}});
+        let found = find(&nodes, &sel(scoped.clone()));
+        assert_eq!(found.len(), 1);
+        assert!(std::ptr::eq(found[0], &nodes[1].children[0]));
+        // Unscoped, the same label is ambiguous.
+        assert_eq!(labels(&nodes, json!({"label": "Save"})).len(), 2);
+        // The scope is not its own descendant, and nested scopes don't repeat a node.
+        assert!(labels(
+            &nodes,
+            json!({"within": {"scope": {"id": "footer"}, "target": {"id": "footer"}}})
+        )
+        .is_empty());
+        let nested = json!({"within": {"scope": {"role": {"role": "group"}}, "target": {"label_contains": "database"}}});
+        assert_eq!(labels(&nodes, nested), ["Database: sales"]);
+    }
+
+    #[test]
+    fn nth_counts_from_zero_in_document_order() {
+        let nodes = tree();
+        let second = sel(json!({"nth": {"target": {"label": "Save"}, "index": 1}}));
+        let found = find(&nodes, &second);
+        assert!(std::ptr::eq(found[0], &nodes[1].children[0]));
+        assert!(labels(
+            &nodes,
+            json!({"nth": {"target": {"label": "Save"}, "index": 2}})
+        )
+        .is_empty());
+        // They compose: the first button inside `editor`.
+        let composed = json!({"nth": {"index": 1, "target":
+            {"within": {"scope": {"id": "editor"}, "target": {"role": {"role": "button"}}}}}});
+        assert_eq!(labels(&nodes, composed), ["Close"]);
+    }
+
+    #[test]
+    fn select_unique_uses_the_same_rules() {
+        let snapshot = Snapshot::new().nodes(tree());
+        assert!(matches!(
+            snapshot.select_unique(&sel(json!({"label": "Save"}))),
+            Err(crate::AgentError::AmbiguousSelector(_))
+        ));
+        let one = sel(json!({"nth": {"target": {"label": "Save"}, "index": 0}}));
+        assert!(snapshot.select_unique(&one).is_ok());
+        assert_eq!(one.to_string(), "match 0 of (label=Save)");
     }
 }

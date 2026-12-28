@@ -26,10 +26,10 @@ Turn on `test-harness` for tests only:
 
 ```toml
 [dependencies]
-uipilot_egui = "0.5"
+uipilot_egui = "0.6"
 
 [dev-dependencies]
-uipilot_egui = { version = "0.5", features = ["test-harness"] }
+uipilot_egui = { version = "0.6", features = ["test-harness"] }
 serde_json = "1"
 ```
 

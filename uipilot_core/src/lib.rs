@@ -38,7 +38,7 @@ pub use predicate::eval as eval_predicate;
 pub use protocol::{
     AgentError, Command, Predicate, Response, ResponseBody, Selector, WireRequest, WireResponse,
 };
-pub use snapshot::{roles, Node, Snapshot, ToSnapshot};
+pub use snapshot::{find as find_nodes, roles, Node, Snapshot, ToSnapshot};
 
 pub use serde_json;
 pub use serde_json::Value;

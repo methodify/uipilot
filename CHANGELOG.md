@@ -5,6 +5,46 @@ All notable changes to this project (`uipilot_core`, `uipilot_egui`, `uipilot_gp
 workspace. Format follows [Keep a Changelog](https://keepachangelog.com);
 versioning follows [SemVer](https://semver.org) (0.x: minor bumps may break).
 
+## [0.6.0] - 2026-12-28
+
+### Added
+
+- **Four selectors**, for labels that hold changing text and for labels that repeat:
+  - `{"label_contains": "cannot cast"}` and `{"label_starts": "database: "}` match part of a
+    label, ignoring case.
+  - `{"within": {"scope": <selector>, "target": <selector>}}` searches below the nodes that
+    match `scope`.
+  - `{"nth": {"target": <selector>, "index": 0}}` takes one of several matches, in snapshot
+    order.
+
+  They work in `query`, `invoke`, `set_value`, and `wait_for`, for egui and GPUI. One resolver
+  in `uipilot_core` (`find_nodes`) now serves all of them. Exact matching is unchanged.
+- **`uipilot_gpui`: more pointer actions.**
+  - `drag` from one element to another element or point.
+  - `mouse_click`: a click through GPUI's hit test, which a covered element doesn't receive.
+    `click` still sends an accessibility action, which does no hit test.
+  - `drop_files`: files dropped from outside the window.
+  - A `modifiers` list (`shift`, `ctrl`, `alt`, `cmd`, `fn`, `secondary`) on every pointer
+    action. A `click` with `modifiers`, or with `"mouse": true`, goes through the mouse.
+- `uipilot_gpui`: `target_window` takes `{"title": "..."}` as well as an id, and a `within`
+  selector can name a window node as its scope.
+
+### Fixed
+
+- `uipilot_gpui`: window titles on Windows. GPUI doesn't report them there, so `window` nodes
+  had no `label`, `windows` listed `"title": null`, and `screenshot-capture` could pick the
+  wrong window of several. The agent now keeps the title the app set.
+
+### Changed
+
+- `uipilot_gpui`: a selector is resolved in one search over every window, in snapshot order.
+  Results are the same as before for the selectors that existed.
+
+### Wire compatibility
+
+- Additive. Existing messages are unchanged, and 0.5.0 tools work against 0.6.0 apps. A 0.5.0
+  app answers a new selector with a `bad_request` error.
+
 ## [0.5.0] - 2026-12-27
 
 The first release on crates.io, under a new name.

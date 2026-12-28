@@ -23,7 +23,7 @@ GPUI tests need their own runner, so turn Rust's default harness off for the tes
 
 ```toml
 [dependencies]
-uipilot_gpui = "0.5"
+uipilot_gpui = "0.6"
 
 [[test]]
 name = "agent"

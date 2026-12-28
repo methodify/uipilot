@@ -358,7 +358,8 @@ the ones the toolkit crates handle themselves when the app's `dispatch` does not
 | `focus` | Yes | AccessKit widgets | Any element |
 | `blur` | Yes | Not built in | Any element |
 | `increment`, `decrement` | Yes | AccessKit widgets | Elements that listen for it |
-| `double_click`, `right_click`, `hover`, `scroll` | Yes | Not built in | Mouse events at the element's centre |
+| `mouse_click`, `double_click`, `right_click`, `hover`, `scroll` | Yes | Not built in | Mouse events at the element's centre |
+| `drag`, `drop_files` | Yes (0.6.0+) | Not built in | A drag to another element or point; files dropped from outside the window |
 | `expand`, `collapse`, `scroll_into_view`, `scroll_up`, `scroll_down`, `scroll_left`, `scroll_right`, `show_context_menu`, `show_tooltip`, `hide_tooltip`, `replace_selected_text` | Yes | Not built in | Elements that listen for it |
 | `key`, `type`, `action`, `windows`, `target_window` | No | Not built in | Built-in verbs |
 

@@ -1,6 +1,6 @@
 ---
 title: Selectors and predicates
-description: The JSON form of all four selectors and all ten predicates, with the matching, uniqueness, and evaluation rules.
+description: The JSON form of all eight selectors and all ten predicates, with the matching, uniqueness, and evaluation rules.
 ---
 
 # Selectors and predicates
@@ -24,6 +24,13 @@ A selector is a JSON object with one key.
 | `role` | `{"role": {"role": "button"}}` | The node's `role` equals the string. |
 | `role` with `name` | `{"role": {"role": "button", "name": "Save"}}` | The node's `role` equals `role`, and its `label` or its `id` equals `name`. |
 | `node` | `{"node": "14529614299240834936"}` | The node's `node_id` equals the number. |
+| `label_contains` | `{"label_contains": "cannot cast"}` | The node's `label` contains the text, ignoring case. |
+| `label_starts` | `{"label_starts": "database: "}` | The node's `label` starts with the text, ignoring case. |
+| `within` | `{"within": {"scope": {"id": "results"}, "target": {"label": "Save"}}}` | The node matches `target` and is a descendant of a node that matches `scope`. |
+| `nth` | `{"nth": {"target": {"label": "Save"}, "index": 1}}` | The node is the match of `target` at position `index`, counted from zero. |
+
+`label_contains`, `label_starts`, `within`, and `nth` are new in 0.6.0. An app built with an
+earlier version answers them with a `bad_request` error.
 
 The `role` selector is an object inside an object: the outer key says that this is a role
 selector, and the inner `role` field holds the role string. `name` is optional.
@@ -40,8 +47,9 @@ Examples in a command:
 
 ## Matching rules
 
-- Every comparison is an exact, case-sensitive match of the whole string. There are no wildcards,
-  prefixes, or regular expressions.
+- `id`, `label`, `role`, and `node` compare the whole string, exactly and with case. For part of a
+  label, use `label_contains` or `label_starts`; both ignore case. There are no wildcards or
+  regular expressions.
 - A node without an `id` never matches an `id` selector, and a node without a `label` never
   matches a `label` selector.
 - The `name` of a `role` selector matches the node's `label` or its `id`. So
@@ -49,6 +57,21 @@ Examples in a command:
   `{"role": {"role": "button", "name": "Add"}}` finds the button whose label is `Add`.
 - A selector searches the whole tree: top-level nodes and their `children`, at any depth.
 - Results come in depth-first order: a node, then its children, then its next sibling.
+
+`within` and `nth` take other selectors, so they can nest:
+
+- `within` searches below every node that matches `scope`. A scope node is never its own result,
+  and a node below two nested scopes is returned once.
+- `nth` counts the matches of `target` in the order above. If there are fewer than `index + 1`
+  matches, it matches nothing, and a command that needs a target fails with `target_not_found`.
+- An `nth` inside the `target` of a `within` counts below each scope separately. An `nth` around a
+  `within` counts over all scopes together.
+
+For example, this selector names the second button in the node with the id `editor`:
+
+```json
+{"nth": {"index": 1, "target": {"within": {"scope": {"id": "editor"}, "target": {"role": {"role": "button"}}}}}}
+```
 
 ## Uniqueness
 
@@ -68,8 +91,9 @@ Two toolkit-specific rules apply to `invoke` and `set_value`:
   the error is `target_not_found`.
 - **`uipilot_gpui`**: the search covers the elements of every open window. When a selector
   matches in several windows and exactly one match is in the active window, that match is used.
-  Otherwise the error is `ambiguous_selector`. To restrict the search to one window, call the
-  `target_window` verb; see [Make elements addressable](../gpui/elements.md).
+  Otherwise the error is `ambiguous_selector`. To restrict the search to one window, use a
+  `within` selector with the window node as its scope, or call the `target_window` verb; see
+  [Make elements addressable](../gpui/elements.md).
 
 If an app's own `dispatch` handles the action, the app decides what the selector means, and these
 rules don't apply.

@@ -175,7 +175,9 @@ Actuation resolves in tiers, as in `uipilot_egui`:
 | `click`, `press` | AccessKit `Click`. GPUI runs the element's listener or synthesizes a click at its center |
 | `focus`, `blur` | AccessKit `Focus` and `Blur` |
 | Any other AccessKit action (`increment`, `expand`, `scroll_into_view`, ...) | Sent if the node lists it; `not_supported` otherwise |
-| `double_click`, `right_click`, `hover`, `scroll` | Mouse events through `Window::dispatch_event` at the node's center |
+| `mouse_click`, `double_click`, `right_click`, `hover`, `scroll` | Mouse events through `Window::dispatch_event` at the node's center. Each takes a `modifiers` list. A `click` with `modifiers` or `"mouse": true` is a `mouse_click` |
+| `drag` | Press at the node's center, eight moves with the button held, release at the destination. A frame is drawn between the three phases |
+| `drop_files` | `FileDrop::Entered` with the paths, a frame, then `FileDrop::Submit` |
 
 GPUI handles an accessibility action asynchronously: the platform callback queues the request,
 and a foreground task delivers it. To know when the action has run, the agent follows it with a

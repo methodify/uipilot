@@ -141,7 +141,7 @@ pub fn resolve_endpoint(
 /// Tool definitions advertised by `tools/list`.
 pub fn tool_definitions() -> Value {
     let selector_schema = json!({
-        "description": "Widget selector: {\"id\": \"...\"} (stable semantic id, preferred), {\"label\": \"...\"}, {\"role\": {\"role\": \"button\", \"name\": \"...\"}}, or {\"node\": \"123\"} (node ids are strings: they exceed JSON's safe integer range).",
+        "description": "Widget selector: {\"id\": \"...\"} (stable semantic id, preferred), {\"label\": \"...\"}, {\"role\": {\"role\": \"button\", \"name\": \"...\"}}, {\"node\": \"123\"} (node ids are strings: they exceed JSON's safe integer range), {\"label_contains\": \"...\"} or {\"label_starts\": \"...\"} (part of a label, ignoring case), {\"within\": {\"scope\": <selector>, \"target\": <selector>}} (search below the scope), or {\"nth\": {\"target\": <selector>, \"index\": 0}} (one of several matches, in snapshot order).",
         "type": "object"
     });
     let any_json = json!(["object", "array", "string", "number", "boolean", "null"]);

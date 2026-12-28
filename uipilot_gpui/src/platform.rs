@@ -47,6 +47,8 @@ pub struct WindowState {
     pub tree_generation: Cell<u64>,
     /// The window's scale factor when the last tree arrived. Node bounds are in device pixels.
     pub scale_factor: Cell<f32>,
+    /// The title the app last gave the window: GPUI doesn't report it on Windows.
+    title: RefCell<Option<String>>,
     /// When set, the next `take_input_handler` call hands the handler to the agent.
     steal_input: Cell<bool>,
     stolen_input: RefCell<Option<PlatformInputHandler>>,
@@ -60,6 +62,7 @@ impl WindowState {
         Self {
             handle,
             tree: RefCell::new(None),
+            title: RefCell::new(None),
             tree_generation: Cell::new(0),
             scale_factor: Cell::new(1.0),
             steal_input: Cell::new(false),
@@ -208,6 +211,11 @@ impl AgentPlatform {
             let bounds = options.bounds;
             bounds
         });
+        let title = options
+            .titlebar
+            .as_ref()
+            .and_then(|titlebar| titlebar.title.as_ref())
+            .map(|title| title.to_string());
         let inner = self.inner.open_window(handle, options)?;
         #[cfg(target_os = "windows")]
         if let Some(bounds) = hidden_bounds {
@@ -215,6 +223,7 @@ impl AgentPlatform {
         }
         let id = handle.window_id();
         let state = Rc::new(WindowState::new(handle));
+        *state.title.borrow_mut() = title;
         self.windows.states.borrow_mut().insert(id, state.clone());
         self.windows.order.borrow_mut().push(id);
         Ok(Box::new(AgentWindow {
@@ -343,5 +352,21 @@ impl AgentWindow {
 
     fn agent_draw(&self, scene: &Scene) {
         self.inner.draw(scene)
+    }
+
+    fn agent_set_title(&mut self, title: &str) {
+        *self.state.title.borrow_mut() = Some(title.to_owned());
+        self.inner.set_title(title)
+    }
+
+    /// GPUI's Windows platform doesn't implement `get_title`, so it is always
+    /// empty there. The title the app set is used in its place.
+    fn agent_get_title(&self) -> String {
+        let title = self.inner.get_title();
+        if title.is_empty() {
+            self.state.title.borrow().clone().unwrap_or_default()
+        } else {
+            title
+        }
     }
 }

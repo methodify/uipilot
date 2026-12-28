@@ -207,7 +207,11 @@ The selector must match one element. No match fails with `target_not_found`.
 
 | Action | Arguments | Effect | Needs |
 |---|---|---|---|
-| `click` (or `press`) | none | Sends AccessKit `Click`. GPUI runs the element's click handling | Nothing more |
+| `click` (or `press`) | none | Sends AccessKit `Click`. GPUI runs the element's click handling. It does no hit test, so it also reaches an element that another element covers | Nothing more |
+| `click` with `modifiers` or `"mouse": true` | `{"modifiers": ["shift"]}` or `{"mouse": true}` | The same as `mouse_click` | The node has a `rect` |
+| `mouse_click` | optional `modifiers` | A left-button press and release at the element's centre, through GPUI's hit test. A covered element doesn't receive it, as with a person's click | The node has a `rect` |
+| `drag` | `{"to": <selector>}` or `{"to": {"x": 200, "y": 80}}`; optional `modifiers` | Presses the left button at the element's centre, moves to the destination in eight steps, and releases there. The destination must be in the same window | The node has a `rect` |
+| `drop_files` | `{"paths": ["/tmp/a.sql"]}` | Drops files from outside the window onto the element's centre | The node has a `rect` |
 | `focus` | none | Moves keyboard focus to the element | Nothing more |
 | `blur` | none | Removes keyboard focus | Nothing more |
 | `double_click` | none | Mouse events at the element's centre | The node has a `rect` |
@@ -220,6 +224,27 @@ The selector must match one element. No match fails with `target_not_found`.
 | `show_context_menu`, `show_tooltip`, `hide_tooltip` | none | Sends the AccessKit action of that name | The node lists it in `actions` |
 | `replace_selected_text` | A bare string, such as `"new text"` | Sends the AccessKit action with the string as its data | The node lists it in `actions` |
 | `set_value` | A bare string, number, or boolean | Sends AccessKit `SetValue`. Prefer the `set_value` command, which also handles toggles and text inputs | The node lists it in `actions` |
+
+Every pointer action (`mouse_click`, `double_click`, `right_click`, `hover`, `scroll`, `drag`)
+takes an optional `modifiers` list: the keys held during the action. The names are `shift`,
+`ctrl`, `alt`, `cmd`, `fn`, and `secondary`, which is `cmd` on macOS and `ctrl` elsewhere. An
+unknown name fails with `bad_args`.
+
+```console
+$ uipilot --socket /tmp/myapp.sock invoke click --target '{"id":"row_3"}' --args '{"modifiers":["shift"]}'
+$ uipilot --socket /tmp/myapp.sock invoke drag --target '{"id":"tab_2"}' --args '{"to":{"id":"right_group"}}'
+$ uipilot --socket /tmp/myapp.sock invoke drop_files --target '{"id":"editor"}' --args '{"paths":["/tmp/query.sql"]}'
+```
+
+On macOS, a person's ctrl-click is a right click: the system turns it into a right-button press
+before the app sees it. The agent's events enter after that step, so a `click` with
+`"modifiers": ["ctrl"]` reaches the element as a left click with ctrl held, which no person's
+click on a Mac does. On macOS, use `right_click` for a context menu, and `secondary` for the
+click that adds to a selection.
+
+`mouse_click`, `drag`, `drop_files`, and `modifiers` are new in 0.6.0. `drag` and `drop_files`
+draw a frame between their steps, so drop highlights and drop targets are current when the
+release arrives.
 
 A node lists an action in `actions` when the element registered a listener for it with
 `.on_a11y_action(...)`, or when GPUI handles it for that element. Read the node's `actions`
@@ -250,7 +275,7 @@ fails with `unknown_action`.
 | `type` | `{"text": "select 1"}` | Types the text into the focused element, one character at a time. A newline presses Enter, and a tab presses Tab | none |
 | `action` | `{"name": "editor::Save"}`, with an optional `"data"` field | Builds a registered GPUI action by name and dispatches it, as a key binding would | none |
 | `windows` | none | Lists the open windows | An array of `{"id", "title", "active", "targeted"}` |
-| `target_window` | `{"id": "window:4294967297"}` | Scopes later commands to one window. Send no `id` to clear the scope | none |
+| `target_window` | `{"id": "window:4294967297"}` or `{"title": "Results"}` | Scopes later commands to one window. Send neither to clear the scope | none |
 
 For `key`, `type`, and `action`, `args` can also be a bare string in place of the object:
 `"ctrl-s"` means `{"keys": "ctrl-s"}`. `target_window` accepts a bare window id the same way.
@@ -299,7 +324,14 @@ A command that acts on an element resolves its selector like this:
    match wins.
 4. Otherwise the command fails with `ambiguous_selector`.
 
-To remove the ambiguity, list the windows and target one:
+To remove the ambiguity for one command, scope the selector to a window with `within`. A window
+node matches by its id, or by its role and title:
+
+```console
+$ uipilot --socket /tmp/uipilot_gpui_demo.sock invoke click --target '{"within":{"scope":{"role":{"role":"window","name":"Results"}},"target":{"id":"increment"}}}'
+```
+
+To remove it for a run of commands, list the windows and target one:
 
 ```console
 $ uipilot --socket /tmp/uipilot_gpui_demo.sock invoke windows
@@ -323,8 +355,12 @@ While a window is targeted:
 - `key`, `type`, `action`, and `screenshot` go to that window.
 - `snapshot`, `query`, and `wait_for` still cover every window.
 
-`target_window` with an id that no open window has fails with `target_not_found`. The last
-command in the example clears the scope.
+`target_window` with an id or a title that no open window has fails with `target_not_found`, and
+a title that several windows share fails with `ambiguous_selector`. The last command in the
+example clears the scope.
+
+The title is the one the app set, in `WindowOptions` or later with `set_window_title`. Before
+0.6.0, titles were empty on Windows.
 
 ## Node `attrs` that GPUI fills
 

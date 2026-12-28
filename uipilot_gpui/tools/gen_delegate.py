@@ -23,6 +23,8 @@ INTERCEPTED = {
         "set_input_handler",
         "take_input_handler",
         "draw",
+        "set_title",
+        "get_title",
     },
 }
 

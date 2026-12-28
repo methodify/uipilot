@@ -13,9 +13,9 @@ If you want a starting point and nothing else, use this table:
 
 | You build | Dependency line |
 |---|---|
-| `gpui` 0.3, Linux or macOS | `uipilot_gpui = "0.5"` |
-| `gpui` 0.3, Windows or every platform | `uipilot_gpui = { version = "0.5", features = ["pipe"] }` |
-| `gpui-fast`, every platform | `uipilot_gpui = { version = "0.5", default-features = false, features = ["gpui-fast", "font-kit", "x11", "wayland", "pipe"] }` |
+| `gpui` 0.3, Linux or macOS | `uipilot_gpui = "0.6"` |
+| `gpui` 0.3, Windows or every platform | `uipilot_gpui = { version = "0.6", features = ["pipe"] }` |
+| `gpui-fast`, every platform | `uipilot_gpui = { version = "0.6", default-features = false, features = ["gpui-fast", "font-kit", "x11", "wayland", "pipe"] }` |
 
 The [GPUI quickstart](quickstart.md#features) has the table of every feature.
 
@@ -36,7 +36,7 @@ To select `gpui-fast`, turn the default features off and list what you need:
 
 ```toml
 [dependencies]
-uipilot_gpui = { version = "0.5", default-features = false, features = ["gpui-fast", "font-kit", "x11", "wayland", "pipe"] }
+uipilot_gpui = { version = "0.6", default-features = false, features = ["gpui-fast", "font-kit", "x11", "wayland", "pipe"] }
 ```
 
 Turning the defaults off also removes `font-kit`, `x11`, `wayland`, and `uds`, which is why the
@@ -80,7 +80,7 @@ long as they resolve to the engine `uipilot_gpui` selected.
   (`libxkbcommon-x11-dev` on Debian and Ubuntu), or build without `x11`:
 
   ```toml
-  uipilot_gpui = { version = "0.5", default-features = false, features = ["gpui-pre", "wayland", "uds"] }
+  uipilot_gpui = { version = "0.6", default-features = false, features = ["gpui-pre", "wayland", "uds"] }
   ```
 
 - **Headless runs.** An application built with `control.headless_application()` opens windows
@@ -161,7 +161,7 @@ either, or both:
 | `screenshot-capture` | The operating system captures the window, through the `xcap` crate | No | An unlocked desktop session with the window on screen. A locked or disconnected session gives a black image or an error | Windows, macOS |
 
 ```toml
-uipilot_gpui = { version = "0.5", features = ["pipe", "screenshot-render"] }
+uipilot_gpui = { version = "0.6", features = ["pipe", "screenshot-render"] }
 ```
 
 With both features on, the agent tries the renderer first and uses the capture as the fallback.

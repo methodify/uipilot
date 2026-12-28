@@ -133,20 +133,27 @@ impl Runtime {
     /// With several windows open, a match in the targeted window (or, with no
     /// target, the active window) wins over matches elsewhere.
     fn resolve(&self, selector: &Selector, cx: &mut App) -> Result<Target, AgentError> {
-        let mut matches: Vec<(Rc<WindowState>, bool, Node)> = Vec::new();
         let target = self.target_window.get();
+        let mut states = Vec::new();
+        let mut windows = Vec::new();
         for (id, state) in self.windows.all() {
             if target.is_some_and(|target| target != id) {
                 continue;
             }
-            let window = self.window_node(id, &state, cx);
-            let mut found = Vec::new();
-            collect_matches(&window.children, selector, &mut found);
-            matches.extend(
-                found
-                    .into_iter()
-                    .map(|node| (state.clone(), window.focused, node)),
-            );
+            windows.push(self.window_node(id, &state, cx));
+            states.push(state);
+        }
+        // One search over every window, so `nth` counts as a snapshot does.
+        // A window node can be a `within` scope. It is not an element, so it
+        // is never the result.
+        let mut matches: Vec<(Rc<WindowState>, bool, Node)> = Vec::new();
+        for node in uipilot_core::find_nodes(&windows, selector) {
+            let owner = windows
+                .iter()
+                .position(|window| !std::ptr::eq(window, node) && contains(window, node));
+            if let Some(owner) = owner {
+                matches.push((states[owner].clone(), windows[owner].focused, node.clone()));
+            }
         }
         if matches.len() > 1 {
             let in_active = matches.iter().filter(|(_, active, _)| *active).count();
@@ -379,10 +386,43 @@ impl Runtime {
             )));
         }
         match name {
+            // A click with modifier keys, or one that asks for the mouse, goes
+            // through hit testing as a person's click does.
+            "click" | "press" if input::wants_mouse(args) => {
+                let center = center(node)?;
+                cx.update(|cx| input::pointer(window, "mouse_click", center, args, cx))?;
+            }
             "click" | "press" => request(window, node, accesskit::Action::Click, None, cx).await?,
-            "double_click" | "right_click" | "hover" | "scroll" => {
+            "mouse_click" | "double_click" | "right_click" | "hover" | "scroll" => {
                 let center = center(node)?;
                 cx.update(|cx| input::pointer(window, name, center, args, cx))?;
+            }
+            "drag" => {
+                let to = self.drag_destination(window, args, cx)?;
+                let phases = input::drag_phases(center(node)?, to, input::modifiers(args)?);
+                for events in phases {
+                    cx.update(|cx| input::send(window, events, cx))?;
+                    self.sync().await;
+                }
+            }
+            "drop_files" => {
+                let paths = args
+                    .and_then(|args| args.get("paths"))
+                    .and_then(Value::as_array)
+                    .and_then(|paths| {
+                        paths
+                            .iter()
+                            .map(|path| path.as_str().map(std::path::PathBuf::from))
+                            .collect::<Option<Vec<_>>>()
+                    })
+                    .filter(|paths| !paths.is_empty())
+                    .ok_or_else(|| {
+                        AgentError::BadArgs("`paths` must be a list of file paths".into())
+                    })?;
+                for events in input::file_drop_phases(center(node)?, paths) {
+                    cx.update(|cx| input::send(window, events, cx))?;
+                    self.sync().await;
+                }
             }
             other => {
                 let Some(action) = tree::action_named(other) else {
@@ -401,6 +441,32 @@ impl Runtime {
             }
         }
         Ok(None)
+    }
+
+    /// Where a `drag` ends: the center of the element `to` names, or a point
+    /// `{"x": .., "y": ..}` in the window, in logical pixels.
+    fn drag_destination(
+        &self,
+        window: &WindowState,
+        args: Option<&Value>,
+        cx: &mut AsyncApp,
+    ) -> Result<(f32, f32), AgentError> {
+        let to = args.and_then(|args| args.get("to")).ok_or_else(|| {
+            AgentError::BadArgs("`drag` needs `to`: a selector or a point".into())
+        })?;
+        let coordinate = |key: &str| to.get(key).and_then(Value::as_f64).map(|v| v as f32);
+        if let (Some(x), Some(y)) = (coordinate("x"), coordinate("y")) {
+            return Ok((x, y));
+        }
+        let selector: Selector = serde_json::from_value(to.clone())
+            .map_err(|error| AgentError::BadArgs(format!("`to` is not a selector: {error}")))?;
+        let (state, node) = cx.update(|cx| self.resolve(&selector, cx))?;
+        if state.handle.window_id() != window.handle.window_id() {
+            return Err(AgentError::NotSupported(
+                "a drag can't end in another window".into(),
+            ));
+        }
+        center(&node)
     }
 
     /// `SetValue` on one element.
@@ -513,6 +579,27 @@ impl Runtime {
                 Ok(Some(Value::Array(list)))
             }
             "target_window" => {
+                if let Some(title) = args
+                    .and_then(|args| args.get("title"))
+                    .and_then(Value::as_str)
+                {
+                    let nodes = cx.update(|cx| self.window_nodes(cx));
+                    let mut titled = self
+                        .windows
+                        .all()
+                        .into_iter()
+                        .zip(&nodes)
+                        .filter(|(_, node)| node.label.as_deref() == Some(title))
+                        .map(|((id, _), _)| id);
+                    let found = titled
+                        .next()
+                        .ok_or_else(|| AgentError::TargetNotFound(format!("title={title}")))?;
+                    if titled.next().is_some() {
+                        return Err(AgentError::AmbiguousSelector(format!("title={title}")));
+                    }
+                    self.target_window.set(Some(found));
+                    return Ok(None);
+                }
                 let wanted = args
                     .and_then(|args| args.get("id").or(Some(args)))
                     .and_then(Value::as_str)
@@ -536,18 +623,14 @@ impl Runtime {
     }
 }
 
+/// Whether `node` is `root` or one of its descendants, by identity.
+fn contains(root: &Node, node: &Node) -> bool {
+    std::ptr::eq(root, node) || root.children.iter().any(|child| contains(child, node))
+}
+
 /// The snapshot id of a window node.
 pub(crate) fn window_name(id: WindowId) -> String {
     format!("window:{}", id.as_u64())
-}
-
-fn collect_matches(nodes: &[Node], selector: &Selector, out: &mut Vec<Node>) {
-    for node in nodes {
-        if node.matches(selector) {
-            out.push(node.clone());
-        }
-        collect_matches(&node.children, selector, out);
-    }
 }
 
 fn describe(node: &Node) -> String {

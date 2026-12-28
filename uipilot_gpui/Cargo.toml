@@ -2,7 +2,7 @@
 name = "uipilot_gpui"
 # Keep equal to the version in the root Cargo.toml. This crate is outside that workspace:
 # GPUI 0.3 and egui 0.37 need versions of `unicode-properties` that one lockfile can't hold.
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/methodify/uipilot"
@@ -46,7 +46,7 @@ screenshot-render = ["test-support", "dep:base64"]
 screenshot-capture = ["dep:xcap", "dep:image", "dep:base64"]
 
 [dependencies]
-uipilot_core = { version = "0.5.0", path = "../uipilot_core", default-features = false }
+uipilot_core = { version = "0.6.0", path = "../uipilot_core", default-features = false }
 flume = "0.12"
 image = { version = "0.25", optional = true, default-features = false, features = ["png"] }
 base64 = { version = "0.22", optional = true }
