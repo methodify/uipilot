@@ -23,6 +23,9 @@ The work is two changes to `main`, plus an id and a role on each element the age
   live demo, and both screenshot features pass. Two macOS paths are not yet verified: the default
   build-time Metal shader path, and `screenshot-capture` when the Screen Recording permission is
   denied.
+- **Metal compiler (macOS).** GPUI compiles its shaders at build time with Xcode's Metal toolchain,
+  which Xcode ships as a separate download. If the build fails with
+  `missing Metal Toolchain`, add the `runtime_shaders` feature.
 
 ## Add the dependency
 
@@ -196,7 +199,7 @@ To connect an AI agent in place of the command line, see
 | Feature | Default | What you get |
 |---|---|---|
 | `gpui-pre` | Yes | Builds against `gpui` 0.3 from crates.io |
-| `gpui-fast` | No | Builds against the `gpui-fast` fork. Turn default features off to select it alone |
+| `gpui-fast` | No | Builds against the `gpui-fast` fork. Turn default features off to select it alone, which Windows and macOS require |
 | `font-kit` | Yes | GPUI's text backend on macOS. Without it, a macOS app draws no text. No effect elsewhere |
 | `x11` | Yes | Mirrors GPUI's Linux feature of the same name |
 | `wayland` | Yes | Mirrors GPUI's Linux feature of the same name |

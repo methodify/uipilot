@@ -282,6 +282,10 @@ The `gpui-fast` feature swaps the dependency; `uipilot_gpui::gpui` re-exports wh
 selected, and crate code reaches it through one alias. With both engine features on, `gpui-fast`
 wins, so `--all-features` builds work on Linux.
 
+On macOS, link one engine only. Each engine registers the same Objective-C classes from a
+constructor that runs before `main`. The second registration fails, and the process aborts. The
+build itself succeeds, so `cargo check` and `cargo clippy` with `--all-features` still work.
+
 On Windows, link one engine only. Each engine embeds an application manifest, and the linker
 rejects the duplicate (`CVT1100: duplicate resource`). Build the fork with
 `--no-default-features --features gpui-fast`. The crate's self dev-dependency turns default

@@ -50,6 +50,9 @@ Rules for the engine features:
 - **Both on, on Windows:** linking fails with `CVT1100: duplicate resource`. Each engine embeds an
   application manifest, and the linker rejects the second one. On Windows, a build links one
   engine only.
+- **Both on, on macOS:** the build succeeds, but the app aborts before `main` runs. Both engines
+  register the same Objective-C classes, and the second registration panics. On macOS, a build
+  uses one engine only.
 
 The command set, the snapshot format, and the API of `uipilot_gpui` are the same for both
 engines.
@@ -137,6 +140,9 @@ Two paths are not yet verified:
 Both features have no effect on other platforms, so you can leave them in a cross-platform
 feature list.
 
+**One engine per build.** See [Two engines](#two-engines). For `gpui-fast`, set
+`default-features = false`.
+
 **The main thread.** GPUI must start on the main thread on macOS, and quitting a GPUI app ends
 the process, so `Application::run` never returns. A normal `main` already satisfies both. Tests
 need the `test_main!` runner; see [Test a GPUI app](testing.md).
@@ -167,7 +173,9 @@ Which to choose:
 - Choose `screenshot-capture` when you don't want GPUI's `test-support` code in the build. It
   captures what the operating system shows. On Windows, if the window-capture call fails, the
   agent captures the window's rectangle from its monitor, and anything that covers the window is
-  in the image. A minimized window gives an error.
+  in the image. A minimized window gives an error. On macOS,
+  the image includes the title bar, so it is taller than the window's content and element `rect`s
+  don't line up with it. A hidden window gives an error on macOS.
 
 Take a screenshot:
 
@@ -249,6 +257,11 @@ Install `libxkbcommon-x11-dev`, or build without the `x11` feature. See [Linux](
 ### Linking fails on Windows with `CVT1100: duplicate resource. type:MANIFEST`
 
 Both engines are in the build. Use `default-features = false` with `gpui-fast`.
+
+### A macOS app aborts at startup with `panic in a function that cannot unwind`
+
+If the backtrace names `build_classes`, both engines are in the build. Use
+`default-features = false` with `gpui-fast`.
 
 ### The build fails on macOS with `cannot execute tool 'metal' due to missing Metal Toolchain`
 

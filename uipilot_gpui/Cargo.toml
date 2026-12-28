@@ -15,7 +15,8 @@ categories = ["gui", "development-tools::testing"]
 [features]
 default = ["gpui-pre", "font-kit", "x11", "wayland", "uds"]
 # The GPUI engine. `gpui-pre` is Zed's GPUI from crates.io; `gpui-fast` is the Longbridge fork.
-# Turn default features off to select `gpui-fast` alone. With both on, `gpui-fast` is used.
+# Turn default features off to select `gpui-fast` alone. With both on, `gpui-fast` is used, but
+# only Linux can run the result: Windows fails to link, and macOS aborts before `main`.
 gpui-pre = ["dep:gpui", "dep:gpui_platform"]
 gpui-fast = ["dep:gpui_fast", "dep:gpui_fast_platform"]
 # Transports

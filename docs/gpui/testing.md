@@ -112,7 +112,7 @@ pub fn run<A: AgentApp>(
 4. It attaches the agent and starts `body`. Windows that `setup` opened exist by then, and `body`
    can open more.
 5. When `body` returns, the application quits. A panic in `body` fails the test, so `assert!` and
-   `unwrap` work as usual.
+   `unwrap` work as usual. An app that quits before `body` returns also fails the test.
 
 To test with another configuration, pass it as `cfg`. This test checks read-only mode:
 
@@ -335,11 +335,12 @@ cover it:
 ```console
 $ cd uipilot_gpui
 $ cargo test                      # against gpui
-$ cargo test --features gpui-fast # against gpui-fast, on Linux and macOS
+$ cargo test --features gpui-fast # against gpui-fast, on Linux
 ```
 
-On Windows, one build can link only one engine, so run the `gpui-fast` tests with
-`cargo test --no-default-features --features gpui-fast`.
+On Windows and macOS, a build can use only one engine, so run the `gpui-fast` tests with
+`cargo test --no-default-features --features gpui-fast,font-kit,uds`. On a Mac without Xcode's Metal
+toolchain, add the `runtime_shaders` feature to each command.
 
 ## Why GPUI's `TestAppContext` isn't used
 
